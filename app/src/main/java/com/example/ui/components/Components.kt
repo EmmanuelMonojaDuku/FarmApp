@@ -52,6 +52,7 @@ fun ShambaTopAppBar(
     onOpenSettings: () -> Unit = {},
     onOpenEnterprises: () -> Unit = {},
     onOpenSyncQueue: () -> Unit = {},
+    onOpenMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var expandedFarmMenu by remember { mutableStateOf(false) }
@@ -62,6 +63,13 @@ fun ShambaTopAppBar(
             containerColor = MaterialTheme.colorScheme.surface,
             titleContentColor = MaterialTheme.colorScheme.onSurface
         ),
+        navigationIcon = {
+            if (onOpenMenu != null) {
+                IconButton(onClick = onOpenMenu, modifier = Modifier.testTag("open_drawer")) {
+                    Icon(Icons.Default.Menu, contentDescription = "Open modules menu")
+                }
+            }
+        },
         title = {
             Box {
                 Row(

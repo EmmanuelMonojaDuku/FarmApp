@@ -236,7 +236,7 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     val allPlatformCrops: StateFlow<List<CropCycleEntity>> = enterpriseRepository.getAllCrops()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _currentTab = MutableStateFlow(MainTab.DASHBOARD)
+    private val _currentTab = MutableStateFlow(MainTab.OVERVIEW)
     val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
 
     val firebaseUser: StateFlow<FirebaseUser?> = Firebase.auth.authStateFlow()
@@ -277,6 +277,11 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     var triggerAddBatchFromDashboard by mutableStateOf(false)
     var triggerMortalityFromDashboard by mutableStateOf(false)
 
+    fun markAllNotificationsRead() {
+        val farmId = activeFarm.value?.id ?: return
+        viewModelScope.launch(Dispatchers.IO) { database.notificationDao().markAllRead(farmId) }
+    }
+
     fun selectTab(tab: MainTab) {
         _currentTab.value = tab
     }
@@ -296,7 +301,7 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     fun finishOnboarding(farm: FarmEntity) {
         selectFarm(farm)
         _isCreatingNewFarm.value = false
-        _currentTab.value = MainTab.DASHBOARD
+        _currentTab.value = MainTab.OVERVIEW
     }
 
     fun selectFarm(farm: FarmEntity) {
@@ -660,7 +665,7 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     fun logout(credentialManager: CredentialManager? = null) {
         _isCreatingNewFarm.value = false
         _selectedEnterpriseId.value = null
-        _currentTab.value = MainTab.DASHBOARD
+        _currentTab.value = MainTab.OVERVIEW
         if (credentialManager != null && Firebase.auth.currentUser != null) {
             signOutGoogleCloud(credentialManager, viewModelScope) {
                 authRepository.logout()

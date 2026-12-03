@@ -28,6 +28,18 @@ import com.example.ui.finance.FinanceManagementViewModel
 import com.example.ui.finance.FinanceScreen
 import com.example.data.model.HealthRecordStatus
 import com.example.ui.navigation.MainTab
+import com.example.ui.modules.CropsScreen
+import com.example.ui.modules.NotYetAvailableScreen
+import com.example.ui.modules.NotificationsScreen
+import com.example.ui.modules.PeopleScreen
+import com.example.ui.modules.PlanningScreen
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import com.example.ui.operations.OperationsModuleViewModel
 import com.example.ui.operations.OperationsScreen
 import com.example.ui.poultry.PoultryScreen
@@ -150,34 +162,60 @@ fun MainAppScaffold(
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showSyncQueueModal by remember { mutableStateOf(false) }
 
-    val visibleTabs = remember(currentUser?.role) {
-        when (currentUser?.role) {
-            UserRole.ADMIN -> listOf(
-                MainTab.DASHBOARD,
-                MainTab.POULTRY,
-                MainTab.FINANCE,
-                MainTab.ASSISTANT,
-                MainTab.ADMIN
-            )
-            else -> listOf(
-                MainTab.DASHBOARD,
-                MainTab.POULTRY,
-                MainTab.OPERATIONS,
-                MainTab.FINANCE,
-                MainTab.ASSISTANT
-            )
-        }
+    val allModules = remember(currentUser?.role, workerPermissions) {
+        com.example.ui.navigation.visibleModules(currentUser?.role, workerPermissions)
     }
+    // Bottom bar shows quick-access modules; the drawer lists all 12.
+    val quickTabs = remember(allModules) {
+        listOf(MainTab.OVERVIEW, MainTab.LIVESTOCK, MainTab.OPERATIONS, MainTab.FINANCE, MainTab.INTELLIGENCE)
+            .filter { it in allModules }
+    }
+    val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val isWorker = currentUser?.role == UserRole.FARM_WORKER
     val canAccessPoultry = !isWorker || (workerPermissions?.canManagePoultry ?: true)
     val canAccessOperations = !isWorker || (workerPermissions?.canRecordFeed ?: true)
     val canAccessFinance = !isWorker || (workerPermissions?.canViewFinance ?: false)
 
-    BackHandler(enabled = currentTab != MainTab.DASHBOARD) {
-        viewModel.selectTab(MainTab.DASHBOARD)
+    BackHandler(enabled = currentTab != MainTab.OVERVIEW) {
+        viewModel.selectTab(MainTab.OVERVIEW)
     }
 
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            androidx.compose.material3.ModalDrawerSheet {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.shambahub_logo),
+                    contentDescription = "ShambaHub",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .size(96.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                )
+                androidx.compose.foundation.rememberScrollState().let { sc ->
+                    Column(Modifier.verticalScroll(sc)) {
+                        allModules.forEach { tab ->
+                            NavigationDrawerItem(
+                                icon = { Icon(moduleIcon(tab, currentTab == tab), contentDescription = null) },
+                                label = { Text(tab.title) },
+                                selected = currentTab == tab,
+                                onClick = {
+                                    viewModel.selectTab(tab)
+                                    drawerScope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier
+                                    .padding(NavigationDrawerItemDefaults.ItemPadding)
+                                    .testTag("drawer_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) {
     Scaffold(
         topBar = {
             ShambaTopAppBar(
@@ -193,7 +231,8 @@ fun MainAppScaffold(
                 onOpenNotifications = { showNotificationsDialog = true },
                 onOpenSettings = { viewModel.selectTab(MainTab.SETTINGS) },
                 onOpenEnterprises = { viewModel.selectTab(MainTab.ENTERPRISES) },
-                onOpenSyncQueue = { showSyncQueueModal = true }
+                onOpenSyncQueue = { showSyncQueueModal = true },
+                onOpenMenu = { drawerScope.launch { drawerState.open() } }
             )
         },
         bottomBar = {
@@ -204,18 +243,9 @@ fun MainAppScaffold(
                     .navigationBarsPadding()
                     .testTag("bottom_nav_bar")
             ) {
-                visibleTabs.forEach { tab ->
+                quickTabs.forEach { tab ->
                     val isSelected = currentTab == tab
-                    val icon: ImageVector = when (tab) {
-                        MainTab.DASHBOARD -> if (isSelected) Icons.Filled.Dashboard else Icons.Outlined.Dashboard
-                        MainTab.ENTERPRISES -> if (isSelected) Icons.Filled.Category else Icons.Outlined.Category
-                        MainTab.POULTRY -> if (isSelected) Icons.Filled.Pets else Icons.Outlined.Pets
-                        MainTab.OPERATIONS -> if (isSelected) Icons.Filled.Agriculture else Icons.Outlined.Agriculture
-                        MainTab.FINANCE -> if (isSelected) Icons.Filled.MonetizationOn else Icons.Outlined.MonetizationOn
-                        MainTab.ASSISTANT -> if (isSelected) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome
-                        MainTab.ADMIN -> if (isSelected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
-                        MainTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
-                    }
+                    val icon: ImageVector = moduleIcon(tab, isSelected)
 
                     NavigationBarItem(
                         selected = isSelected,
@@ -238,7 +268,7 @@ fun MainAppScaffold(
                 .padding(innerPadding)
         ) {
             when (currentTab) {
-                MainTab.DASHBOARD -> DashboardScreen(
+                MainTab.OVERVIEW -> DashboardScreen(
                     currentFarm = currentFarm,
                     currentUser = currentUser,
                     batches = batches,
@@ -247,18 +277,18 @@ fun MainAppScaffold(
                     totalMortality = totalMortality,
                     pendingVaccinesCount = vaccinations.count { !it.isCompleted },
                     todayEggsCount = eggCollections.sumOf { it.goodEggs },
-                    onNavigateToPoultry = { viewModel.selectTab(MainTab.POULTRY) },
+                    onNavigateToPoultry = { viewModel.selectTab(MainTab.LIVESTOCK) },
                     onNavigateToOperations = { viewModel.selectTab(MainTab.OPERATIONS) },
                     onNavigateToFinance = { viewModel.selectTab(MainTab.FINANCE) },
                     onOpenAddBatchDialog = {
                         viewModel.triggerAddBatchFromDashboard = true
-                        viewModel.selectTab(MainTab.POULTRY)
+                        viewModel.selectTab(MainTab.LIVESTOCK)
                     },
                     onOpenRecordMortalityDialog = {
                         viewModel.triggerMortalityFromDashboard = true
-                        viewModel.selectTab(MainTab.POULTRY)
+                        viewModel.selectTab(MainTab.LIVESTOCK)
                     },
-                    onNavigateToAssistant = { viewModel.selectTab(MainTab.ASSISTANT) },
+                    onNavigateToAssistant = { viewModel.selectTab(MainTab.INTELLIGENCE) },
                     enterprises = enterprises,
                     selectedEnterprise = selectedEnterprise,
                     livestockGroups = livestockGroups,
@@ -283,7 +313,7 @@ fun MainAppScaffold(
                     onSelectEnterprise = { id -> viewModel.selectEnterprise(id) },
                     onOpenEnterpriseDashboard = { id ->
                         viewModel.selectEnterprise(id)
-                        viewModel.selectTab(MainTab.DASHBOARD)
+                        viewModel.selectTab(MainTab.OVERVIEW)
                     },
                     onCreateEnterprise = { name, cat, desc, loc, mgr ->
                         viewModel.createEnterprise(name, cat, desc, loc, mgr)
@@ -313,7 +343,7 @@ fun MainAppScaffold(
                     }
                 )
 
-                MainTab.POULTRY -> if (!canAccessPoultry) {
+                MainTab.LIVESTOCK -> if (!canAccessPoultry) {
                     Box(modifier = Modifier.padding(16.dp)) {
                         EmptyStateView(
                             title = "Poultry Access Restricted",
@@ -481,7 +511,7 @@ fun MainAppScaffold(
                     )
                 }
 
-                MainTab.ASSISTANT -> AssistantScreen(
+                MainTab.INTELLIGENCE -> AssistantScreen(
                     currentFarm = currentFarm,
                     farmContext = farmContext,
                     assistantViewModel = assistantViewModel
@@ -495,6 +525,37 @@ fun MainAppScaffold(
                     auditLogs = auditLogs,
                     currentAdminId = currentUser?.id,
                     onToggleUserActive = { user -> viewModel.toggleUserActive(user) }
+                )
+
+                MainTab.CROPS -> CropsScreen(
+                    cropCycles = cropCycles,
+                    onManageCrops = { viewModel.selectTab(MainTab.ENTERPRISES) }
+                )
+
+                MainTab.PLANNING -> PlanningScreen(
+                    tasks = farmTasks,
+                    onToggleTask = { t -> opsModuleViewModel.toggleTaskCompleted(t, currentUser?.fullName ?: "Farm Team") }
+                )
+
+                MainTab.PEOPLE -> PeopleScreen(
+                    members = farmMembers,
+                    accounts = customerAccounts,
+                    canSeeStaff = currentUser?.role != UserRole.FARM_WORKER
+                )
+
+                MainTab.NOTIFICATIONS -> NotificationsScreen(
+                    notifications = notifications,
+                    onMarkAllRead = { viewModel.markAllNotificationsRead() }
+                )
+
+                MainTab.MARKETPLACE -> NotYetAvailableScreen(
+                    "Marketplace",
+                    "Listings, enquiries and orders need a shared online backend. Planned next."
+                )
+
+                MainTab.REPORTS -> NotYetAvailableScreen(
+                    "Reports & Analytics",
+                    "Date-range reports with PDF, CSV and Excel export are planned next."
                 )
 
                 MainTab.SETTINGS -> SettingsScreen(
@@ -519,6 +580,8 @@ fun MainAppScaffold(
             }
         }
     }
+
+    } // ModalNavigationDrawer
 
     if (showSyncQueueModal) {
         SyncQueueModal(
@@ -623,4 +686,21 @@ fun MainAppScaffold(
             }
         )
     }
+}
+
+private fun moduleIcon(tab: MainTab, selected: Boolean): ImageVector = when (tab) {
+    MainTab.OVERVIEW -> if (selected) Icons.Filled.Dashboard else Icons.Outlined.Dashboard
+    MainTab.CROPS -> if (selected) Icons.Filled.Grass else Icons.Outlined.Grass
+    MainTab.LIVESTOCK -> if (selected) Icons.Filled.Pets else Icons.Outlined.Pets
+    MainTab.OPERATIONS -> if (selected) Icons.Filled.Agriculture else Icons.Outlined.Agriculture
+    MainTab.FINANCE -> if (selected) Icons.Filled.MonetizationOn else Icons.Outlined.MonetizationOn
+    MainTab.PEOPLE -> if (selected) Icons.Filled.People else Icons.Outlined.People
+    MainTab.MARKETPLACE -> if (selected) Icons.Filled.Storefront else Icons.Outlined.Storefront
+    MainTab.PLANNING -> if (selected) Icons.Filled.EventNote else Icons.Outlined.EventNote
+    MainTab.INTELLIGENCE -> if (selected) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome
+    MainTab.REPORTS -> if (selected) Icons.Filled.BarChart else Icons.Outlined.BarChart
+    MainTab.NOTIFICATIONS -> if (selected) Icons.Filled.Notifications else Icons.Outlined.Notifications
+    MainTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
+    MainTab.ENTERPRISES -> if (selected) Icons.Filled.Category else Icons.Outlined.Category
+    MainTab.ADMIN -> if (selected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
 }
