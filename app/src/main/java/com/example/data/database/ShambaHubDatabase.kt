@@ -37,9 +37,16 @@ import kotlinx.coroutines.launch
         SyncCheckpointEntity::class,
         HealthRecordEntity::class,
         FarmTaskEntity::class,
-        SupplyItemEntity::class
+        SupplyItemEntity::class,
+        AttendanceEntity::class,
+        LoanEntity::class,
+        AssetEntity::class,
+        EquipmentEntity::class,
+        EquipmentMaintenanceEntity::class,
+        BreedingRecordEntity::class,
+        NotificationPrefsEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -60,8 +67,30 @@ abstract class ShambaHubDatabase : RoomDatabase() {
     abstract fun livestockDao(): LivestockDao
     abstract fun cropDao(): CropDao
     abstract fun syncDao(): SyncDao
+    abstract fun platformDao(): PlatformDao
 
     companion object {
+        // MIGRATION_6_7 SQL is copied from Room's generated schema for the new entities.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `attendance_records` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `workerName` TEXT NOT NULL, `workerUserId` TEXT, `dayEpoch` INTEGER NOT NULL, `status` TEXT NOT NULL, `checkInAt` INTEGER, `checkOutAt` INTEGER, `notes` TEXT NOT NULL, `recordedBy` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_farmId` ON `attendance_records` (`farmId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_attendance_records_dayEpoch` ON `attendance_records` (`dayEpoch`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `loans` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `lender` TEXT NOT NULL, `purpose` TEXT NOT NULL, `principalMinor` INTEGER NOT NULL, `outstandingMinor` INTEGER NOT NULL, `interestRatePct` REAL NOT NULL, `startDate` INTEGER NOT NULL, `nextPaymentDue` INTEGER, `installmentMinor` INTEGER NOT NULL, `status` TEXT NOT NULL, `notes` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_loans_farmId` ON `loans` (`farmId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `farm_assets` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `name` TEXT NOT NULL, `category` TEXT NOT NULL, `purchaseDate` INTEGER NOT NULL, `purchaseCostMinor` INTEGER NOT NULL, `currentValueMinor` INTEGER NOT NULL, `location` TEXT NOT NULL, `notes` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_farm_assets_farmId` ON `farm_assets` (`farmId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `equipment` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `name` TEXT NOT NULL, `equipmentType` TEXT NOT NULL, `serialNumber` TEXT NOT NULL, `status` TEXT NOT NULL, `purchaseDate` INTEGER, `lastServiceAt` INTEGER, `nextServiceDueAt` INTEGER, `hoursUsed` REAL NOT NULL, `notes` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_equipment_farmId` ON `equipment` (`farmId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `equipment_maintenance` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `equipmentId` TEXT NOT NULL, `performedAt` INTEGER NOT NULL, `description` TEXT NOT NULL, `costMinor` INTEGER NOT NULL, `performedBy` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_equipment_maintenance_farmId` ON `equipment_maintenance` (`farmId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_equipment_maintenance_equipmentId` ON `equipment_maintenance` (`equipmentId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `breeding_records` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `enterpriseId` TEXT, `species` TEXT NOT NULL, `damLabel` TEXT NOT NULL, `sireLabel` TEXT NOT NULL, `matingDate` INTEGER NOT NULL, `expectedBirthDate` INTEGER, `outcome` TEXT NOT NULL, `birthDate` INTEGER, `offspringCount` INTEGER NOT NULL, `offspringLost` INTEGER NOT NULL, `notes` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_breeding_records_farmId` ON `breeding_records` (`farmId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `notification_preferences` (`farmId` TEXT NOT NULL, `vaccinationReminders` INTEGER NOT NULL, `medicationReminders` INTEGER NOT NULL, `lowStockAlerts` INTEGER NOT NULL, `paymentReminders` INTEGER NOT NULL, `taskDeadlines` INTEGER NOT NULL, `equipmentService` INTEGER NOT NULL, `productionAlerts` INTEGER NOT NULL, `weatherAlerts` INTEGER NOT NULL, `aiAlerts` INTEGER NOT NULL, `smsEnabled` INTEGER NOT NULL, `smsNumber` TEXT NOT NULL, `emailEnabled` INTEGER NOT NULL, `emailAddress` TEXT NOT NULL, `whatsappEnabled` INTEGER NOT NULL, `whatsappNumber` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`farmId`))")
+            }
+        }
+
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `farms` ADD COLUMN `farmSize` REAL NOT NULL DEFAULT 0.0")
@@ -389,7 +418,7 @@ abstract class ShambaHubDatabase : RoomDatabase() {
                     ShambaHubDatabase::class.java,
                     "shambahub_database"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .addCallback(ShambaDatabaseCallback(scope))
                     .build()

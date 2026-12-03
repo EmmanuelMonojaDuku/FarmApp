@@ -29,6 +29,12 @@ import com.example.ui.finance.FinanceScreen
 import com.example.data.model.HealthRecordStatus
 import com.example.ui.navigation.MainTab
 import com.example.ui.modules.CropsScreen
+import com.example.ui.platform.AttendanceScreen
+import com.example.ui.platform.BreedingScreen
+import com.example.ui.platform.EquipmentScreen
+import com.example.ui.platform.LoansAssetsScreen
+import com.example.ui.platform.PlatformViewModel
+import com.example.ui.platform.SubNav
 import com.example.ui.modules.NotYetAvailableScreen
 import com.example.ui.modules.NotificationsScreen
 import com.example.ui.modules.PeopleScreen
@@ -108,6 +114,17 @@ fun MainAppScaffold(
 
     val budgets by financeViewModel.budgets.collectAsStateWithLifecycle()
     val invoices by financeViewModel.invoices.collectAsStateWithLifecycle()
+    val platformVm: PlatformViewModel = viewModel(key = "platform_$userVmKey")
+    androidx.compose.runtime.LaunchedEffect(currentFarm?.id) { platformVm.setFarmId(currentFarm?.id) }
+    val attendance by platformVm.attendance.collectAsStateWithLifecycle()
+    val loans by platformVm.loans.collectAsStateWithLifecycle()
+    val assets by platformVm.assets.collectAsStateWithLifecycle()
+    val equipment by platformVm.equipment.collectAsStateWithLifecycle()
+    val maintenance by platformVm.maintenance.collectAsStateWithLifecycle()
+    val breeding by platformVm.breeding.collectAsStateWithLifecycle()
+    val auditHistory by platformVm.audit.collectAsStateWithLifecycle()
+    val notificationPrefs by platformVm.prefs.collectAsStateWithLifecycle()
+    val platformActor = currentUser?.fullName ?: "Farm Owner"
     val healthRecords by opsModuleViewModel.healthRecords.collectAsStateWithLifecycle()
     val farmTasks by opsModuleViewModel.farmTasks.collectAsStateWithLifecycle()
     val supplyItems by opsModuleViewModel.supplyItems.collectAsStateWithLifecycle()
@@ -159,6 +176,20 @@ fun MainAppScaffold(
         )
     }
 
+    val canEditPlatform = currentUser?.role != UserRole.FARM_WORKER || (workerPermissions?.canManageSettings == true)
+    val isOwnerLike = currentUser?.role == UserRole.FARMER || currentUser?.role == UserRole.ADMIN
+
+    // Turn current records into notifications (deduplicated per condition per day), honouring preferences.
+    androidx.compose.runtime.LaunchedEffect(currentFarm?.id, farmTasks, supplyItems, feedItems, vaccinations, healthRecords, invoices, loans, equipment, breeding, notificationPrefs) {
+        val farmId = currentFarm?.id ?: return@LaunchedEffect
+        platformVm.postAlerts(
+            com.example.ui.notifications.AlertEngine.evaluate(
+                farmId, notificationPrefs, System.currentTimeMillis(),
+                farmTasks, supplyItems, feedItems, vaccinations, healthRecords, invoices, loans, equipment, breeding
+            )
+        )
+    }
+
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showSyncQueueModal by remember { mutableStateOf(false) }
 
@@ -167,7 +198,7 @@ fun MainAppScaffold(
     }
     // Bottom bar shows quick-access modules; the drawer lists all 12.
     val quickTabs = remember(allModules) {
-        listOf(MainTab.OVERVIEW, MainTab.LIVESTOCK, MainTab.OPERATIONS, MainTab.FINANCE, MainTab.INTELLIGENCE)
+        listOf(MainTab.OVERVIEW, MainTab.LIVESTOCK, MainTab.OPERATIONS, MainTab.FINANCE, MainTab.INTELLIGENCE, MainTab.ADMIN)
             .filter { it in allModules }
     }
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
@@ -256,7 +287,7 @@ fun MainAppScaffold(
                             selectedIconColor = ShambaGreen800,
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer
                         ),
-                        modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
+                        modifier = Modifier.testTag("nav_tab_${legacyTag(tab)}")
                     )
                 }
             }
@@ -352,7 +383,9 @@ fun MainAppScaffold(
                         )
                     }
                 } else {
-                    PoultryScreen(
+                    SubNav(listOf("Poultry", "Breeding & births")) { _, label ->
+                        if (label == "Poultry") {
+PoultryScreen(
                         currentFarm = currentFarm,
                         batches = batches,
                         breeds = breeds,
@@ -371,6 +404,10 @@ fun MainAppScaffold(
                             viewModel.triggerMortalityFromDashboard = false
                         }
                     )
+                        } else {
+                            BreedingScreen(breeding, canEditPlatform, platformActor, platformVm)
+                        }
+                    }
                 }
 
                 MainTab.OPERATIONS -> if (!canAccessOperations) {
@@ -383,7 +420,9 @@ fun MainAppScaffold(
                     }
                 } else {
                     val opsActorName = currentUser?.fullName ?: "Farm Operator"
-                    OperationsScreen(
+                    SubNav(listOf("Operations", "Equipment")) { _, label ->
+                        if (label == "Operations") {
+OperationsScreen(
                         currentFarm = currentFarm,
                         feedItems = feedItems,
                         vaccinations = vaccinations,
@@ -451,6 +490,10 @@ fun MainAppScaffold(
                             opsModuleViewModel.deleteCustomerAccount(account, opsActorName)
                         }
                     )
+                        } else {
+                            EquipmentScreen(equipment, maintenance, currentFarm?.currency ?: "UGX", canEditPlatform, platformActor, platformVm)
+                        }
+                    }
                 }
 
                 MainTab.FINANCE -> if (!canAccessFinance) {
@@ -463,7 +506,9 @@ fun MainAppScaffold(
                     }
                 } else {
                     val actorName = currentUser?.fullName ?: "Farm Owner"
-                    FinanceScreen(
+                    SubNav(listOf("Finance", "Loans & assets")) { _, label ->
+                        if (label == "Finance") {
+FinanceScreen(
                         currentFarm = currentFarm,
                         enterprises = enterprises,
                         selectedEnterprise = selectedEnterprise,
@@ -509,6 +554,10 @@ fun MainAppScaffold(
                             financeViewModel.recordInvoicePayment(invoice, paymentMinor, method, actorName)
                         }
                     )
+                        } else {
+                            LoansAssetsScreen(loans, assets, currentFarm?.currency ?: "UGX", canEditPlatform, actorName, platformVm)
+                        }
+                    }
                 }
 
                 MainTab.INTELLIGENCE -> AssistantScreen(
@@ -537,28 +586,53 @@ fun MainAppScaffold(
                     onToggleTask = { t -> opsModuleViewModel.toggleTaskCompleted(t, currentUser?.fullName ?: "Farm Team") }
                 )
 
-                MainTab.PEOPLE -> PeopleScreen(
-                    members = farmMembers,
-                    accounts = customerAccounts,
-                    canSeeStaff = currentUser?.role != UserRole.FARM_WORKER
-                )
+                MainTab.PEOPLE -> SubNav(listOf("Staff & contacts", "Attendance")) { _, label ->
+                    if (label == "Attendance") {
+                        AttendanceScreen(farmMembers, attendance, platformVm.today(), canEditPlatform, platformActor, platformVm)
+                    } else {
+                        PeopleScreen(
+                            members = farmMembers,
+                            accounts = customerAccounts,
+                            canSeeStaff = currentUser?.role != UserRole.FARM_WORKER
+                        )
+                    }
+                }
 
-                MainTab.NOTIFICATIONS -> NotificationsScreen(
-                    notifications = notifications,
-                    onMarkAllRead = { viewModel.markAllNotificationsRead() }
-                )
+                MainTab.NOTIFICATIONS -> SubNav(listOf("Inbox", "Preferences")) { _, label ->
+                    if (label == "Inbox") {
+                        NotificationsScreen(
+                            notifications = notifications,
+                            onMarkAllRead = { viewModel.markAllNotificationsRead() }
+                        )
+                    } else {
+                        com.example.ui.notifications.NotificationPreferencesScreen(
+                            farmId = currentFarm?.id ?: "",
+                            prefs = notificationPrefs,
+                            canEdit = isOwnerLike,
+                            onSave = { platformVm.savePrefs(it, platformActor) }
+                        )
+                    }
+                }
 
                 MainTab.MARKETPLACE -> NotYetAvailableScreen(
                     "Marketplace",
                     "Listings, enquiries and orders need a shared online backend. Planned next."
                 )
 
-                MainTab.REPORTS -> NotYetAvailableScreen(
-                    "Reports & Analytics",
-                    "Date-range reports with PDF, CSV and Excel export are planned next."
+                MainTab.REPORTS -> com.example.ui.reports.ReportsScreen(
+                    com.example.ui.reports.ReportData(
+                        farm = currentFarm, enterprises = enterprises, transactions = scopedTransactions,
+                        invoices = invoices, accounts = customerAccounts, batches = batches, mortality = mortalityRecords,
+                        eggs = eggCollections, feed = feedItems, supplies = supplyItems, livestock = livestockGroups,
+                        crops = cropCycles, attendance = attendance, loans = loans, assets = assets, equipment = equipment
+                    )
                 )
 
-                MainTab.SETTINGS -> SettingsScreen(
+                MainTab.SETTINGS -> SubNav(if (isOwnerLike) listOf("Settings", "Roles & permissions", "Audit history") else listOf("Settings")) { _, label ->
+                    when (label) {
+                        "Roles & permissions" -> com.example.ui.settings.PermissionEditorScreen(farmMembers, isOwnerLike) { platformVm.updateMember(it, platformActor) }
+                        "Audit history" -> com.example.ui.settings.AuditHistoryScreen(auditHistory)
+                        else -> SettingsScreen(
                     currentFarm = currentFarm,
                     currentUser = currentUser,
                     farmMembers = farmMembers,
@@ -577,6 +651,8 @@ fun MainAppScaffold(
                     onTriggerSyncNow = { viewModel.triggerCloudSync() },
                     onLogoutWithCredentialManager = { cm -> viewModel.logout(cm) }
                 )
+                    }
+                }
             }
         }
     }
@@ -703,4 +779,12 @@ private fun moduleIcon(tab: MainTab, selected: Boolean): ImageVector = when (tab
     MainTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
     MainTab.ENTERPRISES -> if (selected) Icons.Filled.Category else Icons.Outlined.Category
     MainTab.ADMIN -> if (selected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
+}
+
+/** Stable test/automation tags that predate the 12-module rename. */
+private fun legacyTag(tab: MainTab): String = when (tab) {
+    MainTab.OVERVIEW -> "dashboard"
+    MainTab.LIVESTOCK -> "poultry"
+    MainTab.INTELLIGENCE -> "assistant"
+    else -> tab.name.lowercase()
 }

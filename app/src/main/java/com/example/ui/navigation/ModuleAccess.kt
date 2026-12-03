@@ -23,4 +23,5 @@ fun MainTab.isAllowedFor(role: UserRole?, worker: FarmMemberEntity?): Boolean = 
 }
 
 fun visibleModules(role: UserRole?, worker: FarmMemberEntity?): List<MainTab> =
-    MainTab.primary.filter { it.isAllowedFor(role, worker) }
+    (MainTab.primary + if (role == UserRole.ADMIN) listOf(MainTab.ADMIN) else emptyList())
+        .filter { it.isAllowedFor(role, worker) }
