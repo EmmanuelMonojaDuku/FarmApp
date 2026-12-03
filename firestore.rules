@@ -1,0 +1,583 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNonNegInt(data, field) {
+      return !(field in data) || (data[field] is int && data[field] >= 0);
+    }
+
+    function isValidCreateTimestamps(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUpdateTimestamp(data) {
+      return data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserSyncProfile(data, userId) {
+      return data.userId == userId &&
+             isBoundedString(data.email, 3, 200) &&
+             isBoundedString(data.fullName, 1, 120) &&
+             data.role in ['FARMER', 'FARM_WORKER', 'ADMIN'] &&
+             isOptionalBoundedString(data, 'activeFarmId', 128) &&
+             data.lastSyncedAtMillis is int && data.lastSyncedAtMillis >= 0;
+    }
+
+    function isValidCloudFarm(data, userId) {
+      return data.userId == userId &&
+             isBoundedString(data.name, 1, 120) &&
+             isBoundedString(data.location, 0, 200) &&
+             isBoundedString(data.district, 1, 80) &&
+             data.farmType in ['LAYER', 'BROILER', 'BREEDER', 'MIXED', 'INDIGENOUS', 'OTHER'] &&
+             isBoundedString(data.primaryPoultryType, 1, 40) &&
+             data.approximateBirds is int && data.approximateBirds >= 0 &&
+             isBoundedString(data.productionGoal, 0, 300) &&
+             data.currency in ['UGX', 'KES', 'TZS', 'USD'] &&
+             (data.farmSize is int || data.farmSize is float) && data.farmSize >= 0 &&
+             isBoundedString(data.sizeUnit, 1, 30) &&
+             isBoundedString(data.ownershipType, 0, 60) &&
+             isBoundedString(data.managerName, 0, 120) &&
+             data.archived is bool &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudEnterprise(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isBoundedString(data.name, 1, 120) &&
+             isBoundedString(data.category, 1, 40) &&
+             isBoundedString(data.description, 0, 300) &&
+             isBoundedString(data.locationOrArea, 0, 150) &&
+             data.startDate is int && data.startDate >= 0 &&
+             data.status in ['ACTIVE', 'PAUSED', 'HARVESTED', 'ARCHIVED'] &&
+             isBoundedString(data.assignedManagerName, 0, 120) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudLivestockGroup(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isValidId(data.enterpriseId) &&
+             isBoundedString(data.name, 1, 120) &&
+             isBoundedString(data.species, 1, 40) &&
+             isBoundedString(data.categoryLabel, 1, 120) &&
+             data.initialCount is int && data.initialCount >= 0 &&
+             data.currentCount is int && data.currentCount >= 0 &&
+             data.breedingCount is int && data.breedingCount >= 0 &&
+             data.offspringCount is int && data.offspringCount >= 0 &&
+             (data.avgWeightKg is int || data.avgWeightKg is float) && data.avgWeightKg >= 0 &&
+             (data.feedConsumedKg is int || data.feedConsumedKg is float) && data.feedConsumedKg >= 0 &&
+             isBoundedString(data.housingArea, 0, 120) &&
+             isBoundedString(data.healthStatus, 0, 120) &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudCropCycle(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isValidId(data.enterpriseId) &&
+             isBoundedString(data.cropName, 1, 120) &&
+             isBoundedString(data.variety, 0, 120) &&
+             isBoundedString(data.fieldLocation, 0, 120) &&
+             (data.cultivatedArea is int || data.cultivatedArea is float) && data.cultivatedArea >= 0 &&
+             isBoundedString(data.areaUnit, 1, 30) &&
+             data.plantingDate is int && data.plantingDate >= 0 &&
+             isOptionalNonNegInt(data, 'expectedHarvestDate') &&
+             isBoundedString(data.fertilizerApplied, 0, 200) &&
+             isBoundedString(data.irrigationSchedule, 0, 200) &&
+             isBoundedString(data.pestDiseaseNotes, 0, 300) &&
+             (data.harvestedQuantityKg is int || data.harvestedQuantityKg is float) && data.harvestedQuantityKg >= 0 &&
+             data.status in ['LAND_PREP', 'PLANTED', 'GROWING', 'HARVESTING', 'HARVESTED', 'FAILED'] &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudPoultryBatch(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             isBoundedString(data.batchName, 1, 120) &&
+             isBoundedString(data.breedId, 1, 128) &&
+             isBoundedString(data.breedName, 1, 120) &&
+             isBoundedString(data.birdType, 1, 40) &&
+             data.initialQuantity is int && data.initialQuantity >= 0 &&
+             data.currentQuantity is int && data.currentQuantity >= 0 &&
+             data.acquisitionDate is int && data.acquisitionDate >= 0 &&
+             data.ageInWeeksAtAcquisition is int && data.ageInWeeksAtAcquisition >= 0 &&
+             isBoundedString(data.housingLocation, 0, 120) &&
+             (data.costPerBird is int || data.costPerBird is float) && data.costPerBird >= 0 &&
+             (data.totalAcquisitionCost is int || data.totalAcquisitionCost is float) && data.totalAcquisitionCost >= 0 &&
+             isBoundedString(data.supplier, 0, 120) &&
+             data.status in ['ACTIVE', 'SOLD', 'COMPLETED'] &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudTransaction(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             data.type in ['INCOME', 'EXPENSE'] &&
+             isBoundedString(data.category, 1, 80) &&
+             isBoundedString(data.description, 0, 300) &&
+             (data.amount is int || data.amount is float) && data.amount >= 0 &&
+             data.amountMinor is int && data.amountMinor >= 0 &&
+             isBoundedString(data.paymentMethod, 1, 60) &&
+             isBoundedString(data.counterpartyName, 0, 120) &&
+             isBoundedString(data.referenceCode, 0, 80) &&
+             data.taxable is bool &&
+             data.taxAmountMinor is int && data.taxAmountMinor >= 0 &&
+             data.date is int && data.date >= 0 &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudBudget(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             isBoundedString(data.category, 1, 80) &&
+             isBoundedString(data.periodLabel, 1, 60) &&
+             data.allocatedMinor is int && data.allocatedMinor >= 0 &&
+             data.alertThresholdPct is int && data.alertThresholdPct >= 1 && data.alertThresholdPct <= 100 &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudInvoice(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             data.invoiceType in ['RECEIVABLE', 'PAYABLE'] &&
+             isBoundedString(data.invoiceNumber, 1, 60) &&
+             isBoundedString(data.counterpartyName, 1, 120) &&
+             isBoundedString(data.counterpartyPhone, 0, 40) &&
+             isBoundedString(data.description, 0, 300) &&
+             data.totalMinor is int && data.totalMinor >= 0 &&
+             data.paidMinor is int && data.paidMinor >= 0 &&
+             data.dueDate is int && data.dueDate >= 0 &&
+             data.status in ['UNPAID', 'PARTIAL', 'PAID', 'OVERDUE'] &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudActivity(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             data.activityType in ['FEED_INVENTORY', 'VACCINATION', 'EGG_COLLECTION', 'MORTALITY'] &&
+             isBoundedString(data.title, 1, 160) &&
+             isBoundedString(data.subtitle, 0, 200) &&
+             isBoundedString(data.referenceId, 0, 128) &&
+             (data.primaryMetric is int || data.primaryMetric is float) && data.primaryMetric >= 0 &&
+             (data.secondaryMetric is int || data.secondaryMetric is float) && data.secondaryMetric >= 0 &&
+             (data.tertiaryMetric is int || data.tertiaryMetric is float) && data.tertiaryMetric >= 0 &&
+             (data.unitCost is int || data.unitCost is float) && data.unitCost >= 0 &&
+             data.completed is bool &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.activityDate is int && data.activityDate >= 0 &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudHealthRecord(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             isBoundedString(data.subjectLabel, 1, 120) &&
+             data.recordType in ['VACCINATION', 'MEDICATION', 'DISEASE_INCIDENT', 'VET_VISIT', 'DEWORMING', 'BIOSECURITY'] &&
+             isBoundedString(data.conditionOrTreatment, 1, 200) &&
+             isBoundedString(data.symptoms, 0, 300) &&
+             isBoundedString(data.medicationName, 0, 120) &&
+             isBoundedString(data.dosage, 0, 120) &&
+             isBoundedString(data.vetName, 0, 120) &&
+             data.withdrawalDays is int && data.withdrawalDays >= 0 &&
+             data.costMinor is int && data.costMinor >= 0 &&
+             data.status in ['ACTIVE_TREATMENT', 'MONITORING', 'RESOLVED'] &&
+             isBoundedString(data.notes, 0, 500) &&
+             isBoundedString(data.recordedBy, 1, 120) &&
+             data.recordedAt is int && data.recordedAt >= 0 &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudFarmTask(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             isBoundedString(data.title, 1, 160) &&
+             isBoundedString(data.description, 0, 400) &&
+             data.category in ['FEEDING', 'HEALTH_VET', 'CLEANING_BIOSECURITY', 'EGG_HARVEST', 'CROP_FIELD', 'MAINTENANCE', 'SALES_DELIVERY', 'GENERAL'] &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] &&
+             isBoundedString(data.assigneeName, 1, 120) &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             data.recurringDaily is bool &&
+             data.completed is bool &&
+             isOptionalNonNegInt(data, 'completedAtMillis') &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudSupplyItem(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isOptionalBoundedString(data, 'enterpriseId', 128) &&
+             isBoundedString(data.name, 1, 120) &&
+             data.category in ['MEDICATION_VACCINE', 'DISINFECTANT', 'EQUIPMENT_TOOLS', 'SEED_FERTILIZER', 'PACKAGING_TRAYS', 'OTHER'] &&
+             (data.quantity is int || data.quantity is float) && data.quantity >= 0 &&
+             isBoundedString(data.unit, 1, 40) &&
+             (data.reorderLevel is int || data.reorderLevel is float) && data.reorderLevel >= 0 &&
+             data.unitCostMinor is int && data.unitCostMinor >= 0 &&
+             isBoundedString(data.supplierName, 0, 120) &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    function isValidCloudCustomerAccount(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.farmId) &&
+             isBoundedString(data.name, 1, 120) &&
+             isBoundedString(data.phone, 0, 40) &&
+             data.accountType in ['CUSTOMER', 'SUPPLIER'] &&
+             isBoundedString(data.location, 0, 160) &&
+             isBoundedString(data.notes, 0, 500) &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'fullName', 'role', 'lastSyncedAtMillis', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'fullName', 'role', 'activeFarmId', 'lastSyncedAtMillis', 'createdAt', 'updatedAt']) &&
+                       isValidUserSyncProfile(incoming(), userId) &&
+                       isValidCreateTimestamps(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSyncProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'role', 'activeFarmId', 'lastSyncedAtMillis', 'updatedAt']) &&
+                       isValidUpdateTimestamp(incoming());
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /farms/{farmId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(farmId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(farmId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'location', 'district', 'farmType', 'primaryPoultryType', 'approximateBirds', 'productionGoal', 'currency', 'farmSize', 'sizeUnit', 'ownershipType', 'managerName', 'archived', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'location', 'district', 'farmType', 'primaryPoultryType', 'approximateBirds', 'productionGoal', 'currency', 'farmSize', 'sizeUnit', 'ownershipType', 'managerName', 'archived', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudFarm(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(farmId) &&
+                         isValidCloudFarm(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'district', 'farmType', 'primaryPoultryType', 'approximateBirds', 'productionGoal', 'currency', 'farmSize', 'sizeUnit', 'ownershipType', 'managerName', 'archived', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(farmId);
+      }
+
+      match /enterprises/{enterpriseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(enterpriseId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(enterpriseId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'name', 'category', 'description', 'locationOrArea', 'startDate', 'status', 'assignedManagerName', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'name', 'category', 'description', 'locationOrArea', 'startDate', 'status', 'assignedManagerName', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudEnterprise(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(enterpriseId) &&
+                         isValidCloudEnterprise(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'locationOrArea', 'startDate', 'status', 'assignedManagerName', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(enterpriseId);
+      }
+
+      match /livestockGroups/{groupId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(groupId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(groupId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'enterpriseId', 'name', 'species', 'categoryLabel', 'initialCount', 'currentCount', 'breedingCount', 'offspringCount', 'avgWeightKg', 'feedConsumedKg', 'housingArea', 'healthStatus', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'name', 'species', 'categoryLabel', 'initialCount', 'currentCount', 'breedingCount', 'offspringCount', 'avgWeightKg', 'feedConsumedKg', 'housingArea', 'healthStatus', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudLivestockGroup(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(groupId) &&
+                         isValidCloudLivestockGroup(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().enterpriseId == existing().enterpriseId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'species', 'categoryLabel', 'initialCount', 'currentCount', 'breedingCount', 'offspringCount', 'avgWeightKg', 'feedConsumedKg', 'housingArea', 'healthStatus', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(groupId);
+      }
+
+      match /cropCycles/{cycleId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cycleId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(cycleId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'enterpriseId', 'cropName', 'variety', 'fieldLocation', 'cultivatedArea', 'areaUnit', 'plantingDate', 'fertilizerApplied', 'irrigationSchedule', 'pestDiseaseNotes', 'harvestedQuantityKg', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'cropName', 'variety', 'fieldLocation', 'cultivatedArea', 'areaUnit', 'plantingDate', 'expectedHarvestDate', 'fertilizerApplied', 'irrigationSchedule', 'pestDiseaseNotes', 'harvestedQuantityKg', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudCropCycle(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(cycleId) &&
+                         isValidCloudCropCycle(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().enterpriseId == existing().enterpriseId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['cropName', 'variety', 'fieldLocation', 'cultivatedArea', 'areaUnit', 'plantingDate', 'expectedHarvestDate', 'fertilizerApplied', 'irrigationSchedule', 'pestDiseaseNotes', 'harvestedQuantityKg', 'status', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(cycleId);
+      }
+
+      match /poultryBatches/{batchId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(batchId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(batchId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'batchName', 'breedId', 'breedName', 'birdType', 'initialQuantity', 'currentQuantity', 'acquisitionDate', 'ageInWeeksAtAcquisition', 'housingLocation', 'costPerBird', 'totalAcquisitionCost', 'supplier', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'batchName', 'breedId', 'breedName', 'birdType', 'initialQuantity', 'currentQuantity', 'acquisitionDate', 'ageInWeeksAtAcquisition', 'housingLocation', 'costPerBird', 'totalAcquisitionCost', 'supplier', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudPoultryBatch(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(batchId) &&
+                         isValidCloudPoultryBatch(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'batchName', 'breedId', 'breedName', 'birdType', 'initialQuantity', 'currentQuantity', 'acquisitionDate', 'ageInWeeksAtAcquisition', 'housingLocation', 'costPerBird', 'totalAcquisitionCost', 'supplier', 'status', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(batchId);
+      }
+
+      match /financialTransactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(txId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(txId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'type', 'category', 'description', 'amount', 'amountMinor', 'paymentMethod', 'counterpartyName', 'referenceCode', 'taxable', 'taxAmountMinor', 'date', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'type', 'category', 'description', 'amount', 'amountMinor', 'paymentMethod', 'counterpartyName', 'referenceCode', 'taxable', 'taxAmountMinor', 'date', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudTransaction(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(txId) &&
+                         isValidCloudTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'type', 'category', 'description', 'amount', 'amountMinor', 'paymentMethod', 'counterpartyName', 'referenceCode', 'taxable', 'taxAmountMinor', 'date', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(txId);
+      }
+
+      match /financialBudgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(budgetId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'category', 'periodLabel', 'allocatedMinor', 'alertThresholdPct', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'category', 'periodLabel', 'allocatedMinor', 'alertThresholdPct', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudBudget(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(budgetId) &&
+                         isValidCloudBudget(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'category', 'periodLabel', 'allocatedMinor', 'alertThresholdPct', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(budgetId);
+      }
+
+      match /financialInvoices/{invoiceId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(invoiceId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(invoiceId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'invoiceType', 'invoiceNumber', 'counterpartyName', 'counterpartyPhone', 'description', 'totalMinor', 'paidMinor', 'dueDate', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'invoiceType', 'invoiceNumber', 'counterpartyName', 'counterpartyPhone', 'description', 'totalMinor', 'paidMinor', 'dueDate', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudInvoice(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(invoiceId) &&
+                         isValidCloudInvoice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'invoiceType', 'invoiceNumber', 'counterpartyName', 'counterpartyPhone', 'description', 'totalMinor', 'paidMinor', 'dueDate', 'status', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(invoiceId);
+      }
+
+      match /farmActivities/{activityId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(activityId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(activityId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'activityType', 'title', 'subtitle', 'referenceId', 'primaryMetric', 'secondaryMetric', 'tertiaryMetric', 'unitCost', 'completed', 'notes', 'activityDate', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'activityType', 'title', 'subtitle', 'referenceId', 'primaryMetric', 'secondaryMetric', 'tertiaryMetric', 'unitCost', 'completed', 'notes', 'activityDate', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudActivity(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(activityId) &&
+                         isValidCloudActivity(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['activityType', 'title', 'subtitle', 'referenceId', 'primaryMetric', 'secondaryMetric', 'tertiaryMetric', 'unitCost', 'completed', 'notes', 'activityDate', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(activityId);
+      }
+
+      match /healthRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'subjectLabel', 'recordType', 'conditionOrTreatment', 'symptoms', 'medicationName', 'dosage', 'vetName', 'withdrawalDays', 'costMinor', 'status', 'notes', 'recordedBy', 'recordedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'subjectLabel', 'recordType', 'conditionOrTreatment', 'symptoms', 'medicationName', 'dosage', 'vetName', 'withdrawalDays', 'costMinor', 'status', 'notes', 'recordedBy', 'recordedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudHealthRecord(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         isValidCloudHealthRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'subjectLabel', 'recordType', 'conditionOrTreatment', 'symptoms', 'medicationName', 'dosage', 'vetName', 'withdrawalDays', 'costMinor', 'status', 'notes', 'recordedBy', 'recordedAt', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      }
+
+      match /farmTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'title', 'description', 'category', 'priority', 'assigneeName', 'dueAtMillis', 'recurringDaily', 'completed', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'title', 'description', 'category', 'priority', 'assigneeName', 'dueAtMillis', 'recurringDaily', 'completed', 'completedAtMillis', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudFarmTask(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(taskId) &&
+                         isValidCloudFarmTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'title', 'description', 'category', 'priority', 'assigneeName', 'dueAtMillis', 'recurringDaily', 'completed', 'completedAtMillis', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(taskId);
+      }
+
+      match /supplyItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'name', 'category', 'quantity', 'unit', 'reorderLevel', 'unitCostMinor', 'supplierName', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'name', 'category', 'quantity', 'unit', 'reorderLevel', 'unitCostMinor', 'supplierName', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudSupplyItem(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(itemId) &&
+                         isValidCloudSupplyItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['enterpriseId', 'name', 'category', 'quantity', 'unit', 'reorderLevel', 'unitCostMinor', 'supplierName', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+
+      match /customerAccounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(accountId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(accountId) &&
+                         incoming().keys().hasAll(['userId', 'farmId', 'name', 'phone', 'accountType', 'location', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmId', 'name', 'phone', 'accountType', 'location', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCloudCustomerAccount(incoming(), userId) &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(accountId) &&
+                         isValidCloudCustomerAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmId == existing().farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'accountType', 'location', 'notes', 'clientUpdatedAt', 'updatedAt']) &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(accountId);
+      }
+    }
+  }
+}

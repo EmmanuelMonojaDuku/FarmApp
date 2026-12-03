@@ -1,0 +1,6 @@
+{
+  "name": "ShambaHub",
+  "description": "Offline-first poultry farm management system for Uganda and East Africa",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
