@@ -5,382 +5,1529 @@
       "description": "Cloud sync profile and checkpoint metadata scoped to an authenticated Google user.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
-        "email": { "type": "string", "description": "Google account email address." },
-        "fullName": { "type": "string", "description": "Display name for cloud workspace." },
-        "role": { "type": "string", "enum": ["FARMER", "FARM_WORKER", "ADMIN"] },
-        "activeFarmId": { "type": "string", "description": "Optional active farm ID." },
-        "lastSyncedAtMillis": { "type": "integer", "description": "Last successful client sync epoch millis." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Display name for cloud workspace."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "FARMER",
+            "FARM_WORKER",
+            "ADMIN"
+          ]
+        },
+        "activeFarmId": {
+          "type": "string",
+          "description": "Optional active farm ID."
+        },
+        "lastSyncedAtMillis": {
+          "type": "integer",
+          "description": "Last successful client sync epoch millis."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update."
+        }
       },
-      "required": ["userId", "email", "fullName", "role", "lastSyncedAtMillis", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "email",
+        "fullName",
+        "role",
+        "lastSyncedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudFarm": {
       "title": "CloudFarm",
       "description": "Multi-enterprise agricultural holding backed up to Cloud Firestore.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "name": { "type": "string" },
-        "location": { "type": "string" },
-        "district": { "type": "string" },
-        "farmType": { "type": "string", "enum": ["LAYER", "BROILER", "BREEDER", "MIXED", "INDIGENOUS", "OTHER"] },
-        "primaryPoultryType": { "type": "string" },
-        "approximateBirds": { "type": "integer" },
-        "productionGoal": { "type": "string" },
-        "currency": { "type": "string", "enum": ["UGX", "KES", "TZS", "USD"] },
-        "farmSize": { "type": "number" },
-        "sizeUnit": { "type": "string" },
-        "ownershipType": { "type": "string" },
-        "managerName": { "type": "string" },
-        "archived": { "type": "boolean" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "district": {
+          "type": "string"
+        },
+        "farmType": {
+          "type": "string",
+          "enum": [
+            "LAYER",
+            "BROILER",
+            "BREEDER",
+            "MIXED",
+            "INDIGENOUS",
+            "OTHER"
+          ]
+        },
+        "primaryPoultryType": {
+          "type": "string"
+        },
+        "approximateBirds": {
+          "type": "integer"
+        },
+        "productionGoal": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "UGX",
+            "KES",
+            "TZS",
+            "USD"
+          ]
+        },
+        "farmSize": {
+          "type": "number"
+        },
+        "sizeUnit": {
+          "type": "string"
+        },
+        "ownershipType": {
+          "type": "string"
+        },
+        "managerName": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "name", "location", "district", "farmType", "primaryPoultryType", "approximateBirds", "productionGoal", "currency", "farmSize", "sizeUnit", "ownershipType", "managerName", "archived", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "name",
+        "location",
+        "district",
+        "farmType",
+        "primaryPoultryType",
+        "approximateBirds",
+        "productionGoal",
+        "currency",
+        "farmSize",
+        "sizeUnit",
+        "ownershipType",
+        "managerName",
+        "archived",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudEnterprise": {
       "title": "CloudEnterprise",
       "description": "Production enterprise unit inside a farm.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "name": { "type": "string" },
-        "category": { "type": "string" },
-        "description": { "type": "string" },
-        "locationOrArea": { "type": "string" },
-        "startDate": { "type": "integer" },
-        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "HARVESTED", "ARCHIVED"] },
-        "assignedManagerName": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "locationOrArea": {
+          "type": "string"
+        },
+        "startDate": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "PAUSED",
+            "HARVESTED",
+            "ARCHIVED"
+          ]
+        },
+        "assignedManagerName": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "name", "category", "description", "locationOrArea", "startDate", "status", "assignedManagerName", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "name",
+        "category",
+        "description",
+        "locationOrArea",
+        "startDate",
+        "status",
+        "assignedManagerName",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudLivestockGroup": {
       "title": "CloudLivestockGroup",
       "description": "Non-poultry livestock herd or flock group synced across devices.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "name": { "type": "string" },
-        "species": { "type": "string" },
-        "categoryLabel": { "type": "string" },
-        "initialCount": { "type": "integer" },
-        "currentCount": { "type": "integer" },
-        "breedingCount": { "type": "integer" },
-        "offspringCount": { "type": "integer" },
-        "avgWeightKg": { "type": "number" },
-        "feedConsumedKg": { "type": "number" },
-        "housingArea": { "type": "string" },
-        "healthStatus": { "type": "string" },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "species": {
+          "type": "string"
+        },
+        "categoryLabel": {
+          "type": "string"
+        },
+        "initialCount": {
+          "type": "integer"
+        },
+        "currentCount": {
+          "type": "integer"
+        },
+        "breedingCount": {
+          "type": "integer"
+        },
+        "offspringCount": {
+          "type": "integer"
+        },
+        "avgWeightKg": {
+          "type": "number"
+        },
+        "feedConsumedKg": {
+          "type": "number"
+        },
+        "housingArea": {
+          "type": "string"
+        },
+        "healthStatus": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "enterpriseId", "name", "species", "categoryLabel", "initialCount", "currentCount", "breedingCount", "offspringCount", "avgWeightKg", "feedConsumedKg", "housingArea", "healthStatus", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "enterpriseId",
+        "name",
+        "species",
+        "categoryLabel",
+        "initialCount",
+        "currentCount",
+        "breedingCount",
+        "offspringCount",
+        "avgWeightKg",
+        "feedConsumedKg",
+        "housingArea",
+        "healthStatus",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudCropCycle": {
       "title": "CloudCropCycle",
       "description": "Crop cycle record synced across devices.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "cropName": { "type": "string" },
-        "variety": { "type": "string" },
-        "fieldLocation": { "type": "string" },
-        "cultivatedArea": { "type": "number" },
-        "areaUnit": { "type": "string" },
-        "plantingDate": { "type": "integer" },
-        "expectedHarvestDate": { "type": "integer" },
-        "fertilizerApplied": { "type": "string" },
-        "irrigationSchedule": { "type": "string" },
-        "pestDiseaseNotes": { "type": "string" },
-        "harvestedQuantityKg": { "type": "number" },
-        "status": { "type": "string", "enum": ["LAND_PREP", "PLANTED", "GROWING", "HARVESTING", "HARVESTED", "FAILED"] },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "cropName": {
+          "type": "string"
+        },
+        "variety": {
+          "type": "string"
+        },
+        "fieldLocation": {
+          "type": "string"
+        },
+        "cultivatedArea": {
+          "type": "number"
+        },
+        "areaUnit": {
+          "type": "string"
+        },
+        "plantingDate": {
+          "type": "integer"
+        },
+        "expectedHarvestDate": {
+          "type": "integer"
+        },
+        "fertilizerApplied": {
+          "type": "string"
+        },
+        "irrigationSchedule": {
+          "type": "string"
+        },
+        "pestDiseaseNotes": {
+          "type": "string"
+        },
+        "harvestedQuantityKg": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "LAND_PREP",
+            "PLANTED",
+            "GROWING",
+            "HARVESTING",
+            "HARVESTED",
+            "FAILED"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "enterpriseId", "cropName", "variety", "fieldLocation", "cultivatedArea", "areaUnit", "plantingDate", "fertilizerApplied", "irrigationSchedule", "pestDiseaseNotes", "harvestedQuantityKg", "status", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "enterpriseId",
+        "cropName",
+        "variety",
+        "fieldLocation",
+        "cultivatedArea",
+        "areaUnit",
+        "plantingDate",
+        "fertilizerApplied",
+        "irrigationSchedule",
+        "pestDiseaseNotes",
+        "harvestedQuantityKg",
+        "status",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudPoultryBatch": {
       "title": "CloudPoultryBatch",
       "description": "Poultry batch flock record synced across devices.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "batchName": { "type": "string" },
-        "breedId": { "type": "string" },
-        "breedName": { "type": "string" },
-        "birdType": { "type": "string" },
-        "initialQuantity": { "type": "integer" },
-        "currentQuantity": { "type": "integer" },
-        "acquisitionDate": { "type": "integer" },
-        "ageInWeeksAtAcquisition": { "type": "integer" },
-        "housingLocation": { "type": "string" },
-        "costPerBird": { "type": "number" },
-        "totalAcquisitionCost": { "type": "number" },
-        "supplier": { "type": "string" },
-        "status": { "type": "string", "enum": ["ACTIVE", "SOLD", "COMPLETED"] },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "batchName": {
+          "type": "string"
+        },
+        "breedId": {
+          "type": "string"
+        },
+        "breedName": {
+          "type": "string"
+        },
+        "birdType": {
+          "type": "string"
+        },
+        "initialQuantity": {
+          "type": "integer"
+        },
+        "currentQuantity": {
+          "type": "integer"
+        },
+        "acquisitionDate": {
+          "type": "integer"
+        },
+        "ageInWeeksAtAcquisition": {
+          "type": "integer"
+        },
+        "housingLocation": {
+          "type": "string"
+        },
+        "costPerBird": {
+          "type": "number"
+        },
+        "totalAcquisitionCost": {
+          "type": "number"
+        },
+        "supplier": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "SOLD",
+            "COMPLETED"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "batchName", "breedId", "breedName", "birdType", "initialQuantity", "currentQuantity", "acquisitionDate", "ageInWeeksAtAcquisition", "housingLocation", "costPerBird", "totalAcquisitionCost", "supplier", "status", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "batchName",
+        "breedId",
+        "breedName",
+        "birdType",
+        "initialQuantity",
+        "currentQuantity",
+        "acquisitionDate",
+        "ageInWeeksAtAcquisition",
+        "housingLocation",
+        "costPerBird",
+        "totalAcquisitionCost",
+        "supplier",
+        "status",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudFinancialTransaction": {
       "title": "CloudFinancialTransaction",
       "description": "Minor-unit income or expense ledger entry synced to Firestore.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"] },
-        "category": { "type": "string" },
-        "description": { "type": "string" },
-        "amount": { "type": "number" },
-        "amountMinor": { "type": "integer" },
-        "paymentMethod": { "type": "string" },
-        "counterpartyName": { "type": "string" },
-        "referenceCode": { "type": "string" },
-        "taxable": { "type": "boolean" },
-        "taxAmountMinor": { "type": "integer" },
-        "date": { "type": "integer" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "INCOME",
+            "EXPENSE"
+          ]
+        },
+        "category": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "amountMinor": {
+          "type": "integer"
+        },
+        "paymentMethod": {
+          "type": "string"
+        },
+        "counterpartyName": {
+          "type": "string"
+        },
+        "referenceCode": {
+          "type": "string"
+        },
+        "taxable": {
+          "type": "boolean"
+        },
+        "taxAmountMinor": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "integer"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "type", "category", "description", "amount", "amountMinor", "paymentMethod", "counterpartyName", "referenceCode", "taxable", "taxAmountMinor", "date", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "type",
+        "category",
+        "description",
+        "amount",
+        "amountMinor",
+        "paymentMethod",
+        "counterpartyName",
+        "referenceCode",
+        "taxable",
+        "taxAmountMinor",
+        "date",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudFinancialBudget": {
       "title": "CloudFinancialBudget",
       "description": "Category/enterprise budget target synced to Firestore.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "category": { "type": "string" },
-        "periodLabel": { "type": "string" },
-        "allocatedMinor": { "type": "integer" },
-        "alertThresholdPct": { "type": "integer" },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "periodLabel": {
+          "type": "string"
+        },
+        "allocatedMinor": {
+          "type": "integer"
+        },
+        "alertThresholdPct": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "category", "periodLabel", "allocatedMinor", "alertThresholdPct", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "category",
+        "periodLabel",
+        "allocatedMinor",
+        "alertThresholdPct",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudFinancialInvoice": {
       "title": "CloudFinancialInvoice",
       "description": "Receivable or payable invoice record synced to Firestore.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "invoiceType": { "type": "string", "enum": ["RECEIVABLE", "PAYABLE"] },
-        "invoiceNumber": { "type": "string" },
-        "counterpartyName": { "type": "string" },
-        "counterpartyPhone": { "type": "string" },
-        "description": { "type": "string" },
-        "totalMinor": { "type": "integer" },
-        "paidMinor": { "type": "integer" },
-        "dueDate": { "type": "integer" },
-        "status": { "type": "string", "enum": ["UNPAID", "PARTIAL", "PAID", "OVERDUE"] },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "invoiceType": {
+          "type": "string",
+          "enum": [
+            "RECEIVABLE",
+            "PAYABLE"
+          ]
+        },
+        "invoiceNumber": {
+          "type": "string"
+        },
+        "counterpartyName": {
+          "type": "string"
+        },
+        "counterpartyPhone": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "totalMinor": {
+          "type": "integer"
+        },
+        "paidMinor": {
+          "type": "integer"
+        },
+        "dueDate": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "UNPAID",
+            "PARTIAL",
+            "PAID",
+            "OVERDUE"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "invoiceType", "invoiceNumber", "counterpartyName", "counterpartyPhone", "description", "totalMinor", "paidMinor", "dueDate", "status", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "invoiceType",
+        "invoiceNumber",
+        "counterpartyName",
+        "counterpartyPhone",
+        "description",
+        "totalMinor",
+        "paidMinor",
+        "dueDate",
+        "status",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudFarmActivity": {
       "title": "CloudFarmActivity",
       "description": "Operational activity records (feed inventory, vaccinations, egg collections, mortality logs) synced with native typed fields.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "activityType": { "type": "string", "enum": ["FEED_INVENTORY", "VACCINATION", "EGG_COLLECTION", "MORTALITY"] },
-        "title": { "type": "string" },
-        "subtitle": { "type": "string" },
-        "referenceId": { "type": "string" },
-        "primaryMetric": { "type": "number" },
-        "secondaryMetric": { "type": "number" },
-        "tertiaryMetric": { "type": "number" },
-        "unitCost": { "type": "number" },
-        "completed": { "type": "boolean" },
-        "notes": { "type": "string" },
-        "activityDate": { "type": "integer" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "activityType": {
+          "type": "string",
+          "enum": [
+            "FEED_INVENTORY",
+            "VACCINATION",
+            "EGG_COLLECTION",
+            "MORTALITY"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "referenceId": {
+          "type": "string"
+        },
+        "primaryMetric": {
+          "type": "number"
+        },
+        "secondaryMetric": {
+          "type": "number"
+        },
+        "tertiaryMetric": {
+          "type": "number"
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "activityDate": {
+          "type": "integer"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "activityType", "title", "subtitle", "referenceId", "primaryMetric", "secondaryMetric", "tertiaryMetric", "unitCost", "completed", "notes", "activityDate", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "activityType",
+        "title",
+        "subtitle",
+        "referenceId",
+        "primaryMetric",
+        "secondaryMetric",
+        "tertiaryMetric",
+        "unitCost",
+        "completed",
+        "notes",
+        "activityDate",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudHealthRecord": {
       "title": "CloudHealthRecord",
       "description": "Veterinary, disease surveillance, and treatment record.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "subjectLabel": { "type": "string" },
-        "recordType": { "type": "string", "enum": ["VACCINATION", "MEDICATION", "DISEASE_INCIDENT", "VET_VISIT", "DEWORMING", "BIOSECURITY"] },
-        "conditionOrTreatment": { "type": "string" },
-        "symptoms": { "type": "string" },
-        "medicationName": { "type": "string" },
-        "dosage": { "type": "string" },
-        "vetName": { "type": "string" },
-        "withdrawalDays": { "type": "integer" },
-        "costMinor": { "type": "integer" },
-        "status": { "type": "string", "enum": ["ACTIVE_TREATMENT", "MONITORING", "RESOLVED"] },
-        "notes": { "type": "string" },
-        "recordedBy": { "type": "string" },
-        "recordedAt": { "type": "integer" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "subjectLabel": {
+          "type": "string"
+        },
+        "recordType": {
+          "type": "string",
+          "enum": [
+            "VACCINATION",
+            "MEDICATION",
+            "DISEASE_INCIDENT",
+            "VET_VISIT",
+            "DEWORMING",
+            "BIOSECURITY"
+          ]
+        },
+        "conditionOrTreatment": {
+          "type": "string"
+        },
+        "symptoms": {
+          "type": "string"
+        },
+        "medicationName": {
+          "type": "string"
+        },
+        "dosage": {
+          "type": "string"
+        },
+        "vetName": {
+          "type": "string"
+        },
+        "withdrawalDays": {
+          "type": "integer"
+        },
+        "costMinor": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ACTIVE_TREATMENT",
+            "MONITORING",
+            "RESOLVED"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "recordedBy": {
+          "type": "string"
+        },
+        "recordedAt": {
+          "type": "integer"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "subjectLabel", "recordType", "conditionOrTreatment", "symptoms", "medicationName", "dosage", "vetName", "withdrawalDays", "costMinor", "status", "notes", "recordedBy", "recordedAt", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "subjectLabel",
+        "recordType",
+        "conditionOrTreatment",
+        "symptoms",
+        "medicationName",
+        "dosage",
+        "vetName",
+        "withdrawalDays",
+        "costMinor",
+        "status",
+        "notes",
+        "recordedBy",
+        "recordedAt",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudFarmTask": {
       "title": "CloudFarmTask",
       "description": "Scheduled farm operational task or reminder.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "title": { "type": "string" },
-        "description": { "type": "string" },
-        "category": { "type": "string", "enum": ["FEEDING", "HEALTH_VET", "CLEANING_BIOSECURITY", "EGG_HARVEST", "CROP_FIELD", "MAINTENANCE", "SALES_DELIVERY", "GENERAL"] },
-        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
-        "assigneeName": { "type": "string" },
-        "dueAtMillis": { "type": "integer" },
-        "recurringDaily": { "type": "boolean" },
-        "completed": { "type": "boolean" },
-        "completedAtMillis": { "type": "integer" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "FEEDING",
+            "HEALTH_VET",
+            "CLEANING_BIOSECURITY",
+            "EGG_HARVEST",
+            "CROP_FIELD",
+            "MAINTENANCE",
+            "SALES_DELIVERY",
+            "GENERAL"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "URGENT"
+          ]
+        },
+        "assigneeName": {
+          "type": "string"
+        },
+        "dueAtMillis": {
+          "type": "integer"
+        },
+        "recurringDaily": {
+          "type": "boolean"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "completedAtMillis": {
+          "type": "integer"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "title", "description", "category", "priority", "assigneeName", "dueAtMillis", "recurringDaily", "completed", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "title",
+        "description",
+        "category",
+        "priority",
+        "assigneeName",
+        "dueAtMillis",
+        "recurringDaily",
+        "completed",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudSupplyItem": {
       "title": "CloudSupplyItem",
       "description": "Non-feed agro-input, vaccine, disinfectant, or packaging supply item.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "enterpriseId": { "type": "string" },
-        "name": { "type": "string" },
-        "category": { "type": "string", "enum": ["MEDICATION_VACCINE", "DISINFECTANT", "EQUIPMENT_TOOLS", "SEED_FERTILIZER", "PACKAGING_TRAYS", "OTHER"] },
-        "quantity": { "type": "number" },
-        "unit": { "type": "string" },
-        "reorderLevel": { "type": "number" },
-        "unitCostMinor": { "type": "integer" },
-        "supplierName": { "type": "string" },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "enterpriseId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "MEDICATION_VACCINE",
+            "DISINFECTANT",
+            "EQUIPMENT_TOOLS",
+            "SEED_FERTILIZER",
+            "PACKAGING_TRAYS",
+            "OTHER"
+          ]
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "reorderLevel": {
+          "type": "number"
+        },
+        "unitCostMinor": {
+          "type": "integer"
+        },
+        "supplierName": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "name", "category", "quantity", "unit", "reorderLevel", "unitCostMinor", "supplierName", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "name",
+        "category",
+        "quantity",
+        "unit",
+        "reorderLevel",
+        "unitCostMinor",
+        "supplierName",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "CloudCustomerAccount": {
       "title": "CloudCustomerAccount",
       "description": "Customer and supplier directory contact.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string" },
-        "farmId": { "type": "string" },
-        "name": { "type": "string" },
-        "phone": { "type": "string" },
-        "accountType": { "type": "string", "enum": ["CUSTOMER", "SUPPLIER"] },
-        "location": { "type": "string" },
-        "notes": { "type": "string" },
-        "clientUpdatedAt": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string"
+        },
+        "farmId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "accountType": {
+          "type": "string",
+          "enum": [
+            "CUSTOMER",
+            "SUPPLIER"
+          ]
+        },
+        "location": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["userId", "farmId", "name", "phone", "accountType", "location", "notes", "clientUpdatedAt", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "farmId",
+        "name",
+        "phone",
+        "accountType",
+        "location",
+        "notes",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketListing": {
+      "title": "MarketListing",
+      "description": "Public cross-farm product listing.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string"
+        },
+        "sellerName": {
+          "type": "string"
+        },
+        "sellerFarmId": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "LIVESTOCK",
+            "POULTRY",
+            "CROPS",
+            "INPUTS"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "priceMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "UGX",
+            "KES",
+            "TZS",
+            "USD"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "district": {
+          "type": "string"
+        },
+        "locationText": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "PAUSED",
+            "SOLD_OUT"
+          ]
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": [
+            "OK",
+            "FLAGGED",
+            "REMOVED"
+          ]
+        },
+        "moderationNote": {
+          "type": "string"
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sellerId",
+        "sellerName",
+        "category",
+        "title",
+        "description",
+        "priceMinor",
+        "currency",
+        "unit",
+        "quantity",
+        "district",
+        "locationText",
+        "status",
+        "moderationStatus",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketEnquiry": {
+      "title": "MarketEnquiry",
+      "description": "Question from a buyer to a seller; visible only to those two users.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string"
+        },
+        "listingTitle": {
+          "type": "string"
+        },
+        "sellerId": {
+          "type": "string"
+        },
+        "buyerId": {
+          "type": "string"
+        },
+        "buyerName": {
+          "type": "string"
+        },
+        "buyerContact": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "reply": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "OPEN",
+            "REPLIED",
+            "CLOSED"
+          ]
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "sellerId",
+        "buyerId",
+        "buyerName",
+        "message",
+        "status",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketOrder": {
+      "title": "MarketOrder",
+      "description": "Order request with lifecycle REQUESTED -> ACCEPTED -> IN_TRANSIT -> DELIVERED (or DECLINED / CANCELLED).",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string"
+        },
+        "listingTitle": {
+          "type": "string"
+        },
+        "sellerId": {
+          "type": "string"
+        },
+        "sellerName": {
+          "type": "string"
+        },
+        "buyerId": {
+          "type": "string"
+        },
+        "buyerName": {
+          "type": "string"
+        },
+        "buyerContact": {
+          "type": "string"
+        },
+        "sellerContact": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "unitPriceMinor": {
+          "type": "integer"
+        },
+        "totalMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "UGX",
+            "KES",
+            "TZS",
+            "USD"
+          ]
+        },
+        "deliveryNote": {
+          "type": "string"
+        },
+        "sellerNote": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "REQUESTED",
+            "ACCEPTED",
+            "DECLINED",
+            "IN_TRANSIT",
+            "DELIVERED",
+            "CANCELLED"
+          ]
+        },
+        "clientUpdatedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "sellerId",
+        "sellerName",
+        "buyerId",
+        "buyerName",
+        "quantity",
+        "unit",
+        "unitPriceMinor",
+        "totalMinor",
+        "currency",
+        "status",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MarketReport": {
+      "title": "MarketReport",
+      "description": "Listing report; document id is {listingId}_{reporterUid}. Readable by reporter and moderators.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string"
+        },
+        "listingTitle": {
+          "type": "string"
+        },
+        "sellerId": {
+          "type": "string"
+        },
+        "reporterId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "OPEN",
+            "ACTIONED",
+            "DISMISSED"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "sellerId",
+        "reporterId",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserSyncProfile" },
+      "schema": {
+        "$ref": "#/entities/UserSyncProfile"
+      },
       "description": "Private user sync profile and last checkpoint per authenticated Google UID."
     },
     "/users/{userId}/farms/{farmId}": {
-      "schema": { "$ref": "#/entities/CloudFarm" },
+      "schema": {
+        "$ref": "#/entities/CloudFarm"
+      },
       "description": "User-owned farm holdings."
     },
     "/users/{userId}/enterprises/{enterpriseId}": {
-      "schema": { "$ref": "#/entities/CloudEnterprise" },
+      "schema": {
+        "$ref": "#/entities/CloudEnterprise"
+      },
       "description": "User-owned farm enterprise units."
     },
     "/users/{userId}/livestockGroups/{groupId}": {
-      "schema": { "$ref": "#/entities/CloudLivestockGroup" },
+      "schema": {
+        "$ref": "#/entities/CloudLivestockGroup"
+      },
       "description": "User-owned livestock groups."
     },
     "/users/{userId}/cropCycles/{cycleId}": {
-      "schema": { "$ref": "#/entities/CloudCropCycle" },
+      "schema": {
+        "$ref": "#/entities/CloudCropCycle"
+      },
       "description": "User-owned crop production cycles."
     },
     "/users/{userId}/poultryBatches/{batchId}": {
-      "schema": { "$ref": "#/entities/CloudPoultryBatch" },
+      "schema": {
+        "$ref": "#/entities/CloudPoultryBatch"
+      },
       "description": "User-owned poultry batches."
     },
     "/users/{userId}/financialTransactions/{txId}": {
-      "schema": { "$ref": "#/entities/CloudFinancialTransaction" },
+      "schema": {
+        "$ref": "#/entities/CloudFinancialTransaction"
+      },
       "description": "User-owned financial transactions with minor-unit precision."
     },
     "/users/{userId}/financialBudgets/{budgetId}": {
-      "schema": { "$ref": "#/entities/CloudFinancialBudget" },
+      "schema": {
+        "$ref": "#/entities/CloudFinancialBudget"
+      },
       "description": "User-owned category and enterprise budgets."
     },
     "/users/{userId}/financialInvoices/{invoiceId}": {
-      "schema": { "$ref": "#/entities/CloudFinancialInvoice" },
+      "schema": {
+        "$ref": "#/entities/CloudFinancialInvoice"
+      },
       "description": "User-owned customer receivables and supplier payables."
     },
     "/users/{userId}/farmActivities/{activityId}": {
-      "schema": { "$ref": "#/entities/CloudFarmActivity" },
+      "schema": {
+        "$ref": "#/entities/CloudFarmActivity"
+      },
       "description": "User-owned operational records for feed inventory, vaccinations, eggs, and mortality."
     },
     "/users/{userId}/healthRecords/{recordId}": {
-      "schema": { "$ref": "#/entities/CloudHealthRecord" },
+      "schema": {
+        "$ref": "#/entities/CloudHealthRecord"
+      },
       "description": "User-owned health, disease, and veterinary treatment records."
     },
     "/users/{userId}/farmTasks/{taskId}": {
-      "schema": { "$ref": "#/entities/CloudFarmTask" },
+      "schema": {
+        "$ref": "#/entities/CloudFarmTask"
+      },
       "description": "User-owned operational tasks and reminders."
     },
     "/users/{userId}/supplyItems/{itemId}": {
-      "schema": { "$ref": "#/entities/CloudSupplyItem" },
+      "schema": {
+        "$ref": "#/entities/CloudSupplyItem"
+      },
       "description": "User-owned non-feed farm supplies and agro-inputs."
     },
     "/users/{userId}/customerAccounts/{accountId}": {
-      "schema": { "$ref": "#/entities/CloudCustomerAccount" },
+      "schema": {
+        "$ref": "#/entities/CloudCustomerAccount"
+      },
       "description": "User-owned customer and supplier CRM contacts."
+    },
+    "/marketListings/{listingId}": {
+      "schema": {
+        "$ref": "#/entities/MarketListing"
+      },
+      "description": "Cross-farm marketplace listings (any signed-in user can read OK listings)."
+    },
+    "/marketEnquiries/{enquiryId}": {
+      "schema": {
+        "$ref": "#/entities/MarketEnquiry"
+      },
+      "description": "Buyer-seller enquiries."
+    },
+    "/marketOrders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/MarketOrder"
+      },
+      "description": "Marketplace orders."
+    },
+    "/marketReports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/MarketReport"
+      },
+      "description": "Listing reports for moderators."
+    },
+    "/marketModerators/{uid}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "integer"
+          }
+        }
+      },
+      "description": "Moderator allow-list. Created only from the Firebase console or Admin SDK."
     }
   }
 }

@@ -26,6 +26,19 @@ If `repo.maven.apache.org` rate-limits you (HTTP 429), use Google's mirror of Ma
 ## Modules
 
 Overview, Crop Management, Livestock (poultry, breeding & births), Farm Operations (incl. equipment), Finance
-(incl. loans & assets), People & Workforce (incl. attendance), Marketplace (planned), Planning & Tasks,
+(incl. loans & assets), People & Workforce (incl. attendance), Marketplace (listings, enquiries, orders, moderation), Planning & Tasks,
 Farm Intelligence, Reports & Analytics (CSV / Excel / PDF), Notifications (inbox, preferences, SMS / email /
 WhatsApp hand-off), Settings (roles & permissions, audit history).
+
+## Marketplace
+
+Shared across farms through Cloud Firestore (top-level `marketListings`, `marketEnquiries`, `marketOrders`,
+`marketReports`; rules in `firestore.rules`). It needs a Google-signed-in user and `google-services.json`;
+offline demo accounts see an explanation instead.
+
+- **Deploy rules** after changes: `firebase deploy --only firestore:rules`.
+- **Moderators**: add a document at `marketModerators/{firebaseUid}` (any content, e.g. `{ since: 1 }`) in the
+  Firebase console. Clients cannot create or change these documents.
+- **Orders → Finance**: when a seller marks an order delivered they can record it as income (category
+  "Marketplace sale", reference `MKT-<orderId>`), so it flows into Finance and Reports.
+- **Test the rules** against the Firestore emulator (needs Java): `npm install && npm run test:rules`.

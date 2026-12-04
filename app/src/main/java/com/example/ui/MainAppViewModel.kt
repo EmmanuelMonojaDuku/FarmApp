@@ -555,7 +555,8 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
         amountMinor: Long,
         enterpriseId: String? = _selectedEnterpriseId.value,
         paymentMethod: String = "Cash",
-        counterpartyName: String = ""
+        counterpartyName: String = "",
+        referenceCode: String = ""
     ) {
         val farm = activeFarm.value ?: return
         viewModelScope.launch {
@@ -568,7 +569,8 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
                 enterpriseId = enterpriseId,
                 amountMinor = amountMinor,
                 paymentMethod = paymentMethod,
-                counterpartyName = counterpartyName
+                counterpartyName = counterpartyName,
+                referenceCode = referenceCode
             )
         }
     }

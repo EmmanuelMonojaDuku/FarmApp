@@ -579,5 +579,161 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(accountId);
       }
     }
+
+    // ───────────────────────── Marketplace (cross-farm, top-level) ─────────────────────────
+    // Moderators are listed in /marketModerators/{uid}. Clients can read their own entry but never
+    // write it, so moderation rights are granted only from the Firebase console / Admin SDK.
+    function isModerator() {
+      return isSignedIn() && exists(/databases/$(database)/documents/marketModerators/$(request.auth.uid));
+    }
+
+    function isMarketCurrency(val) {
+      return val in ['UGX', 'KES', 'TZS', 'USD'];
+    }
+
+    function isValidMarketListing(data, uid) {
+      return data.sellerId == uid &&
+             isBoundedString(data.sellerName, 1, 120) &&
+             isOptionalBoundedString(data, 'sellerFarmId', 128) &&
+             data.category in ['LIVESTOCK', 'POULTRY', 'CROPS', 'INPUTS'] &&
+             isBoundedString(data.title, 3, 120) &&
+             isBoundedString(data.description, 0, 1000) &&
+             data.priceMinor is int && data.priceMinor >= 0 && data.priceMinor <= 100000000000 &&
+             isMarketCurrency(data.currency) &&
+             isBoundedString(data.unit, 1, 30) &&
+             data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000 &&
+             isBoundedString(data.district, 1, 80) &&
+             isBoundedString(data.locationText, 0, 150) &&
+             data.status in ['ACTIVE', 'PAUSED', 'SOLD_OUT'] &&
+             data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
+    }
+
+    match /marketModerators/{modId} {
+      allow get: if isOwner(modId) && isValidId(modId);
+      allow list, write: if false;
+    }
+
+    match /marketListings/{listingId} {
+      // Public listings are visible to any signed-in user; removed ones only to the seller and moderators.
+      allow get: if isSignedIn() && isValidId(listingId) &&
+                    (existing().moderationStatus != 'REMOVED' || existing().sellerId == request.auth.uid || isModerator());
+      allow list: if isSignedIn() &&
+                     (existing().moderationStatus != 'REMOVED' || existing().sellerId == request.auth.uid || isModerator());
+      allow create: if isSignedIn() && isValidId(listingId) &&
+                       incoming().keys().hasAll(['sellerId', 'sellerName', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'moderationStatus', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sellerId', 'sellerName', 'sellerFarmId', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'moderationStatus', 'moderationNote', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       isValidMarketListing(incoming(), request.auth.uid) &&
+                       incoming().moderationStatus == 'OK' &&
+                       !('moderationNote' in incoming()) &&
+                       isValidCreateTimestamps(incoming());
+      allow update: if isSignedIn() && isValidId(listingId) && (
+                       // Seller edits their own listing but can never change moderation fields.
+                       (existing().sellerId == request.auth.uid &&
+                        isValidMarketListing(incoming(), request.auth.uid) &&
+                        incoming().moderationStatus == existing().moderationStatus &&
+                        incoming().createdAt == existing().createdAt &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['sellerName', 'sellerFarmId', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'clientUpdatedAt', 'updatedAt']) &&
+                        isValidUpdateTimestamp(incoming())) ||
+                       // A moderator may only change moderation fields.
+                       (isModerator() &&
+                        incoming().moderationStatus in ['OK', 'FLAGGED', 'REMOVED'] &&
+                        isOptionalBoundedString(incoming(), 'moderationNote', 300) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'moderationNote', 'updatedAt']) &&
+                        isValidUpdateTimestamp(incoming())));
+      allow delete: if isSignedIn() && isValidId(listingId) && existing().sellerId == request.auth.uid;
+    }
+
+    match /marketEnquiries/{enquiryId} {
+      allow get, list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(enquiryId) &&
+                       incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'buyerId', 'buyerName', 'message', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'buyerId', 'buyerName', 'buyerContact', 'message', 'reply', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().sellerId != request.auth.uid &&
+                       isValidId(incoming().listingId) &&
+                       isBoundedString(incoming().listingTitle, 1, 120) &&
+                       isBoundedString(incoming().buyerName, 1, 120) &&
+                       isOptionalBoundedString(incoming(), 'buyerContact', 60) &&
+                       isBoundedString(incoming().message, 1, 500) &&
+                       (!('reply' in incoming()) || incoming().reply == '') &&
+                       incoming().status == 'OPEN' &&
+                       incoming().clientUpdatedAt is int &&
+                       isValidCreateTimestamps(incoming());
+      allow update: if isSignedIn() && isValidId(enquiryId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reply', 'status', 'clientUpdatedAt', 'updatedAt']) &&
+                       isValidUpdateTimestamp(incoming()) && (
+                         // Seller answers or closes.
+                         (existing().sellerId == request.auth.uid &&
+                          incoming().status in ['REPLIED', 'CLOSED'] &&
+                          isOptionalBoundedString(incoming(), 'reply', 500)) ||
+                         // Buyer may only close their own enquiry, leaving the reply untouched.
+                         (existing().buyerId == request.auth.uid &&
+                          incoming().status == 'CLOSED' &&
+                          incoming().get('reply', '') == existing().get('reply', ''))
+                       );
+      allow delete: if false;
+    }
+
+    function isValidOrderTransition(from, to, isSeller) {
+      return (isSeller && from == 'REQUESTED' && to in ['ACCEPTED', 'DECLINED']) ||
+             (isSeller && from == 'ACCEPTED' && to in ['IN_TRANSIT', 'CANCELLED']) ||
+             (isSeller && from == 'IN_TRANSIT' && to == 'DELIVERED') ||
+             (!isSeller && from == 'REQUESTED' && to == 'CANCELLED');
+    }
+
+    match /marketOrders/{orderId} {
+      allow get, list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(orderId) &&
+                       incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'quantity', 'unit', 'unitPriceMinor', 'totalMinor', 'currency', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'buyerContact', 'sellerContact', 'quantity', 'unit', 'unitPriceMinor', 'totalMinor', 'currency', 'deliveryNote', 'sellerNote', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().sellerId != request.auth.uid &&
+                       isValidId(incoming().listingId) &&
+                       isBoundedString(incoming().listingTitle, 1, 120) &&
+                       isBoundedString(incoming().sellerName, 1, 120) &&
+                       isBoundedString(incoming().buyerName, 1, 120) &&
+                       isOptionalBoundedString(incoming(), 'buyerContact', 60) &&
+                       !('sellerContact' in incoming()) && !('sellerNote' in incoming()) &&
+                       isOptionalBoundedString(incoming(), 'deliveryNote', 300) &&
+                       incoming().quantity is int && incoming().quantity >= 1 && incoming().quantity <= 1000000 &&
+                       isBoundedString(incoming().unit, 1, 30) &&
+                       incoming().unitPriceMinor is int && incoming().unitPriceMinor >= 0 &&
+                       incoming().totalMinor == incoming().unitPriceMinor * incoming().quantity &&
+                       isMarketCurrency(incoming().currency) &&
+                       incoming().status == 'REQUESTED' &&
+                       incoming().clientUpdatedAt is int &&
+                       isValidCreateTimestamps(incoming());
+      allow update: if isSignedIn() && isValidId(orderId) &&
+                       (existing().sellerId == request.auth.uid || existing().buyerId == request.auth.uid) &&
+                       isValidOrderTransition(existing().status, incoming().status, existing().sellerId == request.auth.uid) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerContact', 'sellerNote', 'clientUpdatedAt', 'updatedAt']) &&
+                       // Only the seller may touch the seller-owned fields.
+                       (existing().sellerId == request.auth.uid || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAt', 'updatedAt'])) &&
+                       isOptionalBoundedString(incoming(), 'sellerContact', 60) &&
+                       isOptionalBoundedString(incoming(), 'sellerNote', 300) &&
+                       isValidUpdateTimestamp(incoming());
+      allow delete: if false;
+    }
+
+    match /marketReports/{reportId} {
+      allow get, list: if isSignedIn() && (existing().reporterId == request.auth.uid || isModerator());
+      // One report per reporter per listing: the document id encodes both.
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'reporterId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'reporterId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().sellerId != request.auth.uid &&
+                       isValidId(incoming().listingId) &&
+                       reportId == incoming().listingId + '_' + request.auth.uid &&
+                       isBoundedString(incoming().listingTitle, 1, 120) &&
+                       isBoundedString(incoming().reason, 3, 300) &&
+                       incoming().status == 'OPEN' &&
+                       isValidCreateTimestamps(incoming());
+      allow update: if isModerator() && isValidId(reportId) &&
+                       incoming().status in ['ACTIONED', 'DISMISSED'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       isValidUpdateTimestamp(incoming());
+      allow delete: if false;
+    }
   }
 }

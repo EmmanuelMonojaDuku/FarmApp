@@ -125,6 +125,23 @@ fun MainAppScaffold(
     val auditHistory by platformVm.audit.collectAsStateWithLifecycle()
     val notificationPrefs by platformVm.prefs.collectAsStateWithLifecycle()
     val platformActor = currentUser?.fullName ?: "Farm Owner"
+
+    // Marketplace: shared across farms, so it is tied to the Google-signed-in Firebase user.
+    val marketVm: com.example.market.MarketplaceViewModel = viewModel(key = "market_$userVmKey")
+    val marketIdentity = remember(firebaseUser?.uid, currentUser, currentFarm) {
+        val uid = firebaseUser?.uid
+        val farm = currentFarm
+        if (uid == null || farm == null) null
+        else com.example.market.MarketIdentity(
+            uid = uid,
+            displayName = currentUser?.fullName ?: firebaseUser?.displayName ?: "ShambaHub Farmer",
+            farmId = farm.id, district = farm.district, location = farm.location, currency = farm.currency,
+            contact = currentUser?.phoneNumber.orEmpty()
+        )
+    }
+    androidx.compose.runtime.LaunchedEffect(marketIdentity) { marketVm.setIdentity(marketIdentity) }
+    val marketOrders by marketVm.orders.collectAsStateWithLifecycle()
+    val marketEnquiries by marketVm.enquiries.collectAsStateWithLifecycle()
     val healthRecords by opsModuleViewModel.healthRecords.collectAsStateWithLifecycle()
     val farmTasks by opsModuleViewModel.farmTasks.collectAsStateWithLifecycle()
     val supplyItems by opsModuleViewModel.supplyItems.collectAsStateWithLifecycle()
@@ -188,6 +205,12 @@ fun MainAppScaffold(
                 farmTasks, supplyItems, feedItems, vaccinations, healthRecords, invoices, loans, equipment, breeding
             )
         )
+    }
+
+    // Marketplace orders and enquiries become in-app notifications (deduplicated by id).
+    androidx.compose.runtime.LaunchedEffect(marketIdentity, marketOrders, marketEnquiries) {
+        val me = marketIdentity ?: return@LaunchedEffect
+        platformVm.postAlerts(com.example.market.MarketAlerts.build(me.farmId, me.uid, marketOrders, marketEnquiries, System.currentTimeMillis()))
     }
 
     var showNotificationsDialog by remember { mutableStateOf(false) }
@@ -614,9 +637,23 @@ FinanceScreen(
                     }
                 }
 
-                MainTab.MARKETPLACE -> NotYetAvailableScreen(
-                    "Marketplace",
-                    "Listings, enquiries and orders need a shared online backend. Planned next."
+                MainTab.MARKETPLACE -> com.example.market.MarketplaceScreen(
+                    vm = marketVm,
+                    identity = marketIdentity,
+                    recordedOrderIds = transactions.mapNotNull { t -> t.referenceCode.takeIf { it.startsWith("MKT-") }?.removePrefix("MKT-") }.toSet(),
+                    farmCurrency = currentFarm?.currency ?: "UGX",
+                    onRecordSale = { o ->
+                        viewModel.recordTransaction(
+                            type = com.example.data.model.TransactionType.INCOME,
+                            category = "Marketplace sale",
+                            description = "${o.quantity} ${o.unit} ${o.listingTitle}",
+                            amountMinor = o.totalMinor,
+                            paymentMethod = "Marketplace",
+                            counterpartyName = o.buyerName,
+                            referenceCode = "MKT-${o.id}"
+                        )
+                    },
+                    onOpenSettings = { viewModel.selectTab(MainTab.SETTINGS) }
                 )
 
                 MainTab.REPORTS -> com.example.ui.reports.ReportsScreen(
