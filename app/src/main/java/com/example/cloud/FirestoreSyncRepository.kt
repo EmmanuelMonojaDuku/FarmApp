@@ -41,7 +41,7 @@ class FirestoreSyncRepository(
     )
 
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth.currentUser?.takeUnless { it.isAnonymous }?.uid
             ?: throw IllegalStateException("Google Sign-In is required before syncing with Cloud Firestore.")
     }
 

@@ -591,6 +591,38 @@ service cloud.firestore {
       return val in ['UGX', 'KES', 'TZS', 'USD'];
     }
 
+    // Anonymous "guest" sessions may browse listings but never write marketplace data.
+    function isMarketMember() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isMarketPaymentMethod(val) {
+      return val in ['CASH', 'MOBILE_MONEY', 'BANK_TRANSFER'];
+    }
+
+    function isValidPhotoUrl(urls, i) {
+      return urls.size() <= i || (urls[i] is string && urls[i].size() <= 800 && urls[i].matches('https://.*'));
+    }
+
+    // At most five https photo URLs; the files themselves are protected by storage.rules.
+    function isValidPhotoList(data) {
+      return !('photoUrls' in data) ||
+             (data.photoUrls is list && data.photoUrls.size() <= 5 &&
+              isValidPhotoUrl(data.photoUrls, 0) && isValidPhotoUrl(data.photoUrls, 1) && isValidPhotoUrl(data.photoUrls, 2) &&
+              isValidPhotoUrl(data.photoUrls, 3) && isValidPhotoUrl(data.photoUrls, 4));
+    }
+
+    // Prefix tokens used for server-side search; bounded so a client cannot bloat an index entry.
+    function isValidSearchTokens(data) {
+      return !('searchTokens' in data) || (data.searchTokens is list && data.searchTokens.size() <= 80);
+    }
+
+    function isValidPaymentChange(from, to, isSeller) {
+      return (!isSeller && from == 'UNPAID' && to == 'BUYER_MARKED_PAID') ||
+             (isSeller && from in ['UNPAID', 'BUYER_MARKED_PAID'] && to == 'SELLER_CONFIRMED') ||
+             (isSeller && from == 'BUYER_MARKED_PAID' && to == 'UNPAID');
+    }
+
     function isValidMarketListing(data, uid) {
       return data.sellerId == uid &&
              isBoundedString(data.sellerName, 1, 120) &&
@@ -605,6 +637,7 @@ service cloud.firestore {
              isBoundedString(data.district, 1, 80) &&
              isBoundedString(data.locationText, 0, 150) &&
              data.status in ['ACTIVE', 'PAUSED', 'SOLD_OUT'] &&
+             isValidPhotoList(data) && isValidSearchTokens(data) &&
              data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
     }
 
@@ -619,20 +652,20 @@ service cloud.firestore {
                     (existing().moderationStatus != 'REMOVED' || existing().sellerId == request.auth.uid || isModerator());
       allow list: if isSignedIn() &&
                      (existing().moderationStatus != 'REMOVED' || existing().sellerId == request.auth.uid || isModerator());
-      allow create: if isSignedIn() && isValidId(listingId) &&
+      allow create: if isMarketMember() && isValidId(listingId) &&
                        incoming().keys().hasAll(['sellerId', 'sellerName', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'moderationStatus', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['sellerId', 'sellerName', 'sellerFarmId', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'moderationStatus', 'moderationNote', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sellerId', 'sellerName', 'sellerFarmId', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'moderationStatus', 'moderationNote', 'photoUrls', 'searchTokens', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
                        isValidMarketListing(incoming(), request.auth.uid) &&
                        incoming().moderationStatus == 'OK' &&
                        !('moderationNote' in incoming()) &&
                        isValidCreateTimestamps(incoming());
       allow update: if isSignedIn() && isValidId(listingId) && (
                        // Seller edits their own listing but can never change moderation fields.
-                       (existing().sellerId == request.auth.uid &&
+                       (isMarketMember() && existing().sellerId == request.auth.uid &&
                         isValidMarketListing(incoming(), request.auth.uid) &&
                         incoming().moderationStatus == existing().moderationStatus &&
                         incoming().createdAt == existing().createdAt &&
-                        incoming().diff(existing()).affectedKeys().hasOnly(['sellerName', 'sellerFarmId', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'clientUpdatedAt', 'updatedAt']) &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['sellerName', 'sellerFarmId', 'category', 'title', 'description', 'priceMinor', 'currency', 'unit', 'quantity', 'district', 'locationText', 'status', 'photoUrls', 'searchTokens', 'clientUpdatedAt', 'updatedAt']) &&
                         isValidUpdateTimestamp(incoming())) ||
                        // A moderator may only change moderation fields.
                        (isModerator() &&
@@ -640,12 +673,12 @@ service cloud.firestore {
                         isOptionalBoundedString(incoming(), 'moderationNote', 300) &&
                         incoming().diff(existing()).affectedKeys().hasOnly(['moderationStatus', 'moderationNote', 'updatedAt']) &&
                         isValidUpdateTimestamp(incoming())));
-      allow delete: if isSignedIn() && isValidId(listingId) && existing().sellerId == request.auth.uid;
+      allow delete: if isMarketMember() && isValidId(listingId) && existing().sellerId == request.auth.uid;
     }
 
     match /marketEnquiries/{enquiryId} {
       allow get, list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
-      allow create: if isSignedIn() && isValidId(enquiryId) &&
+      allow create: if isMarketMember() && isValidId(enquiryId) &&
                        incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'buyerId', 'buyerName', 'message', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'buyerId', 'buyerName', 'buyerContact', 'message', 'reply', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
                        incoming().buyerId == request.auth.uid &&
@@ -659,7 +692,7 @@ service cloud.firestore {
                        incoming().status == 'OPEN' &&
                        incoming().clientUpdatedAt is int &&
                        isValidCreateTimestamps(incoming());
-      allow update: if isSignedIn() && isValidId(enquiryId) &&
+      allow update: if isMarketMember() && isValidId(enquiryId) &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['reply', 'status', 'clientUpdatedAt', 'updatedAt']) &&
                        isValidUpdateTimestamp(incoming()) && (
                          // Seller answers or closes.
@@ -683,9 +716,12 @@ service cloud.firestore {
 
     match /marketOrders/{orderId} {
       allow get, list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
-      allow create: if isSignedIn() && isValidId(orderId) &&
-                       incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'quantity', 'unit', 'unitPriceMinor', 'totalMinor', 'currency', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'buyerContact', 'sellerContact', 'quantity', 'unit', 'unitPriceMinor', 'totalMinor', 'currency', 'deliveryNote', 'sellerNote', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+      allow create: if isMarketMember() && isValidId(orderId) &&
+                       incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'quantity', 'unit', 'unitPriceMinor', 'totalMinor', 'currency', 'paymentMethod', 'paymentStatus', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName', 'buyerContact', 'sellerContact', 'quantity', 'unit', 'unitPriceMinor', 'totalMinor', 'currency', 'deliveryNote', 'sellerNote', 'paymentMethod', 'paymentStatus', 'paymentRef', 'payoutInfo', 'status', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       isMarketPaymentMethod(incoming().paymentMethod) &&
+                       incoming().paymentStatus == 'UNPAID' &&
+                       !('paymentRef' in incoming()) && !('payoutInfo' in incoming()) &&
                        incoming().buyerId == request.auth.uid &&
                        incoming().sellerId != request.auth.uid &&
                        isValidId(incoming().listingId) &&
@@ -703,22 +739,38 @@ service cloud.firestore {
                        incoming().status == 'REQUESTED' &&
                        incoming().clientUpdatedAt is int &&
                        isValidCreateTimestamps(incoming());
-      allow update: if isSignedIn() && isValidId(orderId) &&
+      allow update: if isMarketMember() && isValidId(orderId) &&
                        (existing().sellerId == request.auth.uid || existing().buyerId == request.auth.uid) &&
-                       isValidOrderTransition(existing().status, incoming().status, existing().sellerId == request.auth.uid) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerContact', 'sellerNote', 'clientUpdatedAt', 'updatedAt']) &&
-                       // Only the seller may touch the seller-owned fields.
-                       (existing().sellerId == request.auth.uid || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAt', 'updatedAt'])) &&
                        isOptionalBoundedString(incoming(), 'sellerContact', 60) &&
                        isOptionalBoundedString(incoming(), 'sellerNote', 300) &&
-                       isValidUpdateTimestamp(incoming());
+                       isOptionalBoundedString(incoming(), 'payoutInfo', 200) &&
+                       isOptionalBoundedString(incoming(), 'paymentRef', 80) &&
+                       isValidUpdateTimestamp(incoming()) && (
+                         // 1) Order status change (payment fields stay untouched). Only the seller may set the seller-owned fields.
+                         (isValidOrderTransition(existing().status, incoming().status, existing().sellerId == request.auth.uid) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerContact', 'sellerNote', 'payoutInfo', 'clientUpdatedAt', 'updatedAt']) &&
+                          (existing().sellerId == request.auth.uid || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientUpdatedAt', 'updatedAt']))) ||
+                         // 2) Payment tracking on an accepted order: ShambaHub only records it, no money moves here.
+                         (incoming().status == existing().status && existing().status in ['ACCEPTED', 'IN_TRANSIT', 'DELIVERED'] && (
+                           // Buyer reports that they paid the seller directly.
+                           (existing().buyerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['paymentMethod', 'paymentStatus', 'paymentRef', 'clientUpdatedAt', 'updatedAt']) &&
+                            isValidPaymentChange(existing().get('paymentStatus', 'UNPAID'), incoming().paymentStatus, false) &&
+                            isMarketPaymentMethod(incoming().paymentMethod)) ||
+                           // Seller confirms (or disputes) the payment and may edit their payment instructions.
+                           (existing().sellerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'payoutInfo', 'clientUpdatedAt', 'updatedAt']) &&
+                            (incoming().get('paymentStatus', 'UNPAID') == existing().get('paymentStatus', 'UNPAID') ||
+                             isValidPaymentChange(existing().get('paymentStatus', 'UNPAID'), incoming().paymentStatus, true)))
+                         ))
+                       );
       allow delete: if false;
     }
 
     match /marketReports/{reportId} {
       allow get, list: if isSignedIn() && (existing().reporterId == request.auth.uid || isModerator());
       // One report per reporter per listing: the document id encodes both.
-      allow create: if isSignedIn() && isValidId(reportId) &&
+      allow create: if isMarketMember() && isValidId(reportId) &&
                        incoming().keys().hasAll(['listingId', 'listingTitle', 'sellerId', 'reporterId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['listingId', 'listingTitle', 'sellerId', 'reporterId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
                        incoming().reporterId == request.auth.uid &&

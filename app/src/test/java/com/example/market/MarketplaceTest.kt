@@ -21,6 +21,8 @@ import org.robolectric.annotation.Config
 private val ALICE = MarketIdentity("alice", "Alice Farm", "farmA", "Wakiso", "Kasangati", "UGX", "+256700000001")
 private val BOB = MarketIdentity("bob", "Bob Buyer", "farmB", "Kampala", "Ntinda", "UGX", "+256700000002")
 
+private suspend fun InMemoryMarketplaceRepository.browseAll() = searchListings(ListingQuery(), null).getOrThrow().items
+
 private fun listing(id: String = "l1", seller: String = "alice", qty: Int = 10, price: Long = 2_500_000L, district: String = "Wakiso",
                     category: ListingCategory = ListingCategory.POULTRY, title: String = "Layer hens", created: Long = 1L,
                     status: ListingStatus = ListingStatus.ACTIVE, moderation: ModerationStatus = ModerationStatus.OK) =
@@ -96,7 +98,7 @@ class InMemoryMarketplaceTest {
 
     @Test fun sellerPublishesAndOthersCanBrowse() = runBlocking {
         val r = repo(); r.seed()
-        assertEquals(1, r.observeBrowse().first().size)
+        assertEquals(1, r.browseAll().size)
         assertEquals(1, r.observeMyListings("alice").first().size)
         assertTrue(r.observeMyListings("bob").first().isEmpty())
     }
@@ -113,7 +115,7 @@ class InMemoryMarketplaceTest {
         r.updateOrderStatus(order, OrderStatus.ACCEPTED, "alice", sellerContact = "+256700000001").getOrThrow()
         val after = r.observeMyListings("alice").first().single()
         assertEquals(0, after.quantity); assertEquals(ListingStatus.SOLD_OUT, after.status)
-        assertTrue(r.observeBrowse().first().none { it.id == after.id && it.isBuyable })
+        assertTrue(r.browseAll().none { it.id == after.id && it.isBuyable })
         assertEquals("+256700000001", r.observeOrders("bob").first().single().sellerContact)
     }
 
@@ -166,19 +168,19 @@ class InMemoryMarketplaceTest {
         assertEquals(1, r.observeOpenReports().first().size)
         r.moderateListing(l.id, ModerationStatus.REMOVED, "Scam").getOrThrow()
         r.resolveReport(r.observeOpenReports().first().single(), ReportStatus.ACTIONED).getOrThrow()
-        assertTrue(r.observeBrowse().first().isEmpty()); assertTrue(r.observeOpenReports().first().isEmpty())
+        assertTrue(r.browseAll().isEmpty()); assertTrue(r.observeOpenReports().first().isEmpty())
         assertEquals(1, r.observeModeratedListings().first().size)
         // A seller edit can never undo moderation.
         r.saveListing(r.observeMyListings("alice").first().single().copy(moderationStatus = ModerationStatus.OK, title = "Layer hens v2")).getOrThrow()
         assertEquals(ModerationStatus.REMOVED, r.observeMyListings("alice").first().single().moderationStatus)
         r.moderateListing(l.id, ModerationStatus.OK, "").getOrThrow()
-        assertEquals(1, r.observeBrowse().first().size)
+        assertEquals(1, r.browseAll().size)
     }
 
     @Test fun onlyTheSellerCanDelete() = runBlocking {
         val r = repo(); val l = r.seed()
         assertTrue(r.deleteListing(l.copy(sellerId = "bob")).isFailure)
-        assertTrue(r.deleteListing(l).isSuccess); assertTrue(r.observeBrowse().first().isEmpty())
+        assertTrue(r.deleteListing(l).isSuccess); assertTrue(r.browseAll().isEmpty())
     }
 }
 
@@ -225,7 +227,8 @@ class MarketplaceViewModelTest {
         val buyer = vm(repo).also { it.setIdentity(BOB) }
 
         seller.saveListing(null, ListingCategory.POULTRY, "Layer hens", "Healthy", 2_500_000L, "UGX", "bird", 6, "Wakiso", "Kasangati", ListingStatus.ACTIVE)
-        val listing = withTimeout(5000) { buyer.browse.first { it.isNotEmpty() } }.single()
+        buyer.search(ListingQuery())
+        val listing = withTimeout(5000) { buyer.browse.first { it.items.isNotEmpty() } }.items.single()
         assertEquals("Layer hens", listing.title)
 
         buyer.order(listing, 99, "")            // more than available
@@ -245,7 +248,7 @@ class MarketplaceViewModelTest {
     @Test fun signedOutUserGetsGuidanceInsteadOfActing() = runBlocking {
         val v = vm(InMemoryMarketplaceRepository())
         v.deleteListing(listing())
-        assertEquals("Sign in with Google to use the marketplace.", withTimeout(5000) { v.message.first { it != null } })
+        assertEquals("Sign in to use the marketplace.", withTimeout(5000) { v.message.first { it != null } })
     }
 
     @Test fun moderationTabDataIsEmptyForNonModerators() = runBlocking {

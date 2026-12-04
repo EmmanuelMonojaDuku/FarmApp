@@ -121,7 +121,7 @@ test("enquiries: buyer creates, seller replies, outsiders see nothing", async ()
 const order = (over = {}) => ({
   listingId: "l1", listingTitle: "Layer hens", sellerId: ALICE, sellerName: "Alice Farm", buyerId: BOB, buyerName: "Bob",
   buyerContact: "+256700000001", quantity: 4, unit: "bird", unitPriceMinor: 2500000, totalMinor: 10000000, currency: "UGX",
-  deliveryNote: "Deliver to Ntinda", status: "REQUESTED", clientUpdatedAt: 1700000000000, createdAt: past(), updatedAt: past(), ...over,
+  deliveryNote: "Deliver to Ntinda", paymentMethod: "MOBILE_MONEY", paymentStatus: "UNPAID", status: "REQUESTED", clientUpdatedAt: 1700000000000, createdAt: past(), updatedAt: past(), ...over,
 });
 const upd = (o) => ({ clientUpdatedAt: 5, updatedAt: past(), ...o });
 
@@ -159,6 +159,101 @@ test("orders: only valid transitions by the right party; privacy of other users'
 test("orders: buyer can cancel while still requested", async () => {
   await assertSucceeds(db(BOB).collection("marketOrders").doc("o1").set(order()));
   await assertSucceeds(db(BOB).collection("marketOrders").doc("o1").update(upd({ status: "CANCELLED" })));
+});
+
+// ── Payments (tracking only, no processing) ───────────────────────────────────────────
+async function acceptedOrder(id = "o1", over = {}) {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("marketOrders").doc(id).set(order({ status: "ACCEPTED", ...over }));
+  });
+}
+
+test("payments: order creation must start unpaid with a valid method and no seller-owned payment fields", async () => {
+  const b = db(BOB);
+  await assertFails(b.collection("marketOrders").doc("p1").set(order({ paymentStatus: "SELLER_CONFIRMED" })));
+  await assertFails(b.collection("marketOrders").doc("p2").set(order({ paymentMethod: "BITCOIN" })));
+  await assertFails(b.collection("marketOrders").doc("p3").set(order({ paymentRef: "TX1" })));
+  await assertFails(b.collection("marketOrders").doc("p4").set(order({ payoutInfo: "send it here" })));
+  const { paymentMethod, paymentStatus, ...legacy } = order();
+  await assertFails(b.collection("marketOrders").doc("p5").set(legacy));
+});
+
+test("payments: buyer marks paid, seller confirms or disputes; nobody else can touch payment", async () => {
+  await acceptedOrder();
+  const ref = (uid) => db(uid).collection("marketOrders").doc("o1");
+  // Seller cannot claim the buyer paid, buyer cannot confirm their own payment, outsiders cannot do either.
+  await assertFails(ref(ALICE).update(upd({ paymentStatus: "BUYER_MARKED_PAID" })));
+  await assertFails(ref(BOB).update(upd({ paymentStatus: "SELLER_CONFIRMED" })));
+  await assertFails(ref(CAROL).update(upd({ paymentStatus: "BUYER_MARKED_PAID", paymentRef: "X" })));
+  await assertFails(ref(BOB).update(upd({ paymentStatus: "BUYER_MARKED_PAID", paymentMethod: "BITCOIN" })));
+  await assertFails(ref(BOB).update(upd({ paymentStatus: "BUYER_MARKED_PAID", paymentRef: "x".repeat(81) })));
+  await assertFails(ref(BOB).update(upd({ paymentStatus: "BUYER_MARKED_PAID", totalMinor: 1 })));
+  await assertSucceeds(ref(BOB).update(upd({ paymentStatus: "BUYER_MARKED_PAID", paymentMethod: "MOBILE_MONEY", paymentRef: "MP240101.1234" })));
+  // Once marked, the buyer cannot flip it back or edit the reference; the seller decides.
+  await assertFails(ref(BOB).update(upd({ paymentStatus: "UNPAID" })));
+  await assertSucceeds(ref(ALICE).update(upd({ paymentStatus: "UNPAID" })));
+  await assertSucceeds(ref(BOB).update(upd({ paymentStatus: "BUYER_MARKED_PAID", paymentRef: "MP240101.9999" })));
+  await assertSucceeds(ref(ALICE).update(upd({ paymentStatus: "SELLER_CONFIRMED" })));
+  await assertFails(ref(ALICE).update(upd({ paymentStatus: "UNPAID" })));
+  await assertFails(ref(BOB).update(upd({ paymentStatus: "BUYER_MARKED_PAID" })));
+});
+
+test("payments: only the seller edits payout instructions; payment is blocked before acceptance", async () => {
+  await acceptedOrder();
+  await assertSucceeds(db(ALICE).collection("marketOrders").doc("o1").update(upd({ payoutInfo: "MTN MoMo 0772 123 456" })));
+  await assertFails(db(BOB).collection("marketOrders").doc("o1").update(upd({ payoutInfo: "pay my account instead" })));
+  await assertFails(db(ALICE).collection("marketOrders").doc("o1").update(upd({ payoutInfo: "x".repeat(201) })));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().collection("marketOrders").doc("o2").set(order()); });
+  await assertFails(db(BOB).collection("marketOrders").doc("o2").update(upd({ paymentStatus: "BUYER_MARKED_PAID" })));
+  await assertFails(db(ALICE).collection("marketOrders").doc("o2").update(upd({ paymentStatus: "SELLER_CONFIRMED" })));
+});
+
+test("payments: orders created before payment tracking existed still work (missing field reads as unpaid)", async () => {
+  const { paymentMethod, paymentStatus, ...legacy } = order({ status: "ACCEPTED" });
+  await testEnv.withSecurityRulesDisabled(async (ctx) => { await ctx.firestore().collection("marketOrders").doc("old").set(legacy); });
+  await assertSucceeds(db(BOB).collection("marketOrders").doc("old").update(upd({ paymentStatus: "BUYER_MARKED_PAID", paymentMethod: "CASH" })));
+});
+
+// ── Guests (anonymous sessions) ─────────────────────────────────────────────────────
+const guest = () => testEnv.authenticatedContext("guest_1", { firebase: { sign_in_provider: "anonymous" } }).firestore();
+
+test("guests can browse listings but cannot list, enquire, order, report or edit", async () => {
+  await seedListing("l1");
+  const g = guest();
+  await assertSucceeds(g.collection("marketListings").doc("l1").get());
+  await assertSucceeds(g.collection("marketListings").where("moderationStatus", "==", "OK").orderBy("createdAt", "desc").limit(30).get());
+  await assertFails(g.collection("marketListings").doc("g1").set(listing({ sellerId: "guest_1" })));
+  await assertFails(g.collection("marketEnquiries").doc("ge").set(enquiry({ buyerId: "guest_1" })));
+  await assertFails(g.collection("marketOrders").doc("go").set(order({ buyerId: "guest_1" })));
+  await assertFails(g.collection("marketReports").doc("l1_guest_1").set(report({ reporterId: "guest_1" })));
+  // A listing a guest somehow owns (e.g. the same uid before it was an anonymous session) cannot be changed or deleted either.
+  await assertFails(g.collection("marketListings").doc("l1").update({ quantity: 1, clientUpdatedAt: 1, updatedAt: past() }));
+  await assertFails(g.collection("marketListings").doc("l1").delete());
+});
+
+// ── Photos and search tokens ───────────────────────────────────────────────────────
+const photo = (n) => `https://firebasestorage.googleapis.com/v0/b/demo.appspot.com/o/marketListings%2F${ALICE}%2Fl1%2F${n}.jpg?alt=media&token=t${n}`;
+
+test("listing photos: up to five https URLs; anything else is rejected", async () => {
+  const a = db(ALICE);
+  await assertSucceeds(a.collection("marketListings").doc("l1").set(listing({ photoUrls: [photo(1), photo(2), photo(3), photo(4), photo(5)] })));
+  await assertFails(a.collection("marketListings").doc("l2").set(listing({ photoUrls: [photo(1), photo(2), photo(3), photo(4), photo(5), photo(6)] })));
+  await assertFails(a.collection("marketListings").doc("l3").set(listing({ photoUrls: ["http://evil.example/x.jpg"] })));
+  await assertFails(a.collection("marketListings").doc("l4").set(listing({ photoUrls: [123] })));
+  await assertFails(a.collection("marketListings").doc("l5").set(listing({ photoUrls: "https://x" })));
+  await assertFails(a.collection("marketListings").doc("l6").set(listing({ photoUrls: ["https://" + "a".repeat(800)] })));
+  await assertSucceeds(a.collection("marketListings").doc("l1").update({ photoUrls: [photo(1)], clientUpdatedAt: 2, updatedAt: past() }));
+  await assertFails(db(BOB).collection("marketListings").doc("l1").update({ photoUrls: [], clientUpdatedAt: 2, updatedAt: past() }));
+});
+
+test("search tokens: bounded list, writable only by the seller", async () => {
+  const a = db(ALICE);
+  const tokens = ["la", "lay", "laye", "layer", "he", "hen", "hens"];
+  await assertSucceeds(a.collection("marketListings").doc("l1").set(listing({ searchTokens: tokens })));
+  await assertFails(a.collection("marketListings").doc("l2").set(listing({ searchTokens: Array.from({ length: 81 }, (_, i) => `t${i}`) })));
+  await assertFails(a.collection("marketListings").doc("l3").set(listing({ searchTokens: "layer" })));
+  await assertFails(db(BOB).collection("marketListings").doc("l1").update({ searchTokens: ["hacked"], clientUpdatedAt: 2, updatedAt: past() }));
+  await assertSucceeds(db(BOB).collection("marketListings").where("moderationStatus", "==", "OK").where("searchTokens", "array-contains", "lay").orderBy("createdAt", "desc").limit(30).get());
 });
 
 // ── Reports ────────────────────────────────────────────────────────────────────────

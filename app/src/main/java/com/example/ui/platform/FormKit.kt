@@ -41,6 +41,7 @@ fun FormDialog(
     fields: List<Field>,
     confirmLabel: String = "Save",
     onDismiss: () -> Unit,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
     onSubmit: (Map<String, String>) -> Unit
 ) {
     val values = remember { mutableStateMapOf<String, String>().apply { fields.forEach { put(it.key, it.initial.ifBlank { if (it.kind == FieldKind.CHOICE) it.options.firstOrNull().orEmpty() else "" }) } } }
@@ -87,6 +88,7 @@ fun FormDialog(
                         )
                     }
                 }
+                extra?.invoke(this)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
@@ -132,6 +134,7 @@ fun InfoCard(
     detail: String,
     trailing: String? = null,
     highlight: Boolean = false,
+    media: (@Composable ColumnScope.() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Card(
@@ -144,7 +147,8 @@ fun InfoCard(
                 if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelMedium)
             }
             Text(detail, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
+            media?.invoke(this)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), content = actions)
         }
     }
 }

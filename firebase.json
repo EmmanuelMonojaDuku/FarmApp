@@ -2,7 +2,8 @@
   "firestore": [
     {
       "database": "ai-studio-android-shambahu-c581e2c0-11a7-40cc-bac9-e4a9b1d127d8",
-      "rules": "firestore.rules"
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
     }
   ],
   "emulators": {
@@ -12,6 +13,13 @@
     },
     "ui": {
       "enabled": false
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9199
     }
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }

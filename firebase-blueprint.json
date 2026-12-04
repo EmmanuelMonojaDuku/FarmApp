@@ -1180,6 +1180,22 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "photoUrls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "description": "https download URLs of photos in Firebase Storage"
+        },
+        "searchTokens": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 80,
+          "description": "Lowercase word prefixes used for server-side search"
         }
       },
       "required": [
@@ -1340,6 +1356,32 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "CASH",
+            "MOBILE_MONEY",
+            "BANK_TRANSFER"
+          ]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "UNPAID",
+            "BUYER_MARKED_PAID",
+            "SELLER_CONFIRMED"
+          ],
+          "description": "Tracking only; ShambaHub does not move money"
+        },
+        "paymentRef": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "payoutInfo": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Seller's payment instructions"
         }
       },
       "required": [
@@ -1357,7 +1399,9 @@
         "status",
         "clientUpdatedAt",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "paymentMethod",
+        "paymentStatus"
       ]
     },
     "MarketReport": {

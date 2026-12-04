@@ -13,6 +13,16 @@ object MarketRules {
         else -> false
     }
 
+    /** Mirrors `isValidPaymentChange` in firestore.rules. Payment is only tracked once the seller has accepted. */
+    fun canChangePayment(orderStatus: OrderStatus, from: PaymentStatus, to: PaymentStatus, isSeller: Boolean): Boolean {
+        if (orderStatus != OrderStatus.ACCEPTED && orderStatus != OrderStatus.IN_TRANSIT && orderStatus != OrderStatus.DELIVERED) return false
+        return when {
+            !isSeller -> from == PaymentStatus.UNPAID && to == PaymentStatus.BUYER_MARKED_PAID
+            else -> (from != PaymentStatus.SELLER_CONFIRMED && to == PaymentStatus.SELLER_CONFIRMED) ||
+                (from == PaymentStatus.BUYER_MARKED_PAID && to == PaymentStatus.UNPAID)
+        }
+    }
+
     fun nextSellerActions(status: OrderStatus): List<OrderStatus> =
         OrderStatus.entries.filter { canTransition(status, it, isSeller = true) }
 
@@ -88,6 +98,12 @@ object MarketAlerts {
                 mine && o.status == OrderStatus.CANCELLED && o.buyerId != uid ->
                     add("mkt:order:${o.id}:${o.status}", "Order cancelled: ${o.listingTitle}", "${o.buyerName} cancelled the order.", "INFO")
             }
+        }
+        orders.forEach { o ->
+            if (o.sellerId == uid && o.paymentStatus == PaymentStatus.BUYER_MARKED_PAID)
+                add("mkt:pay:${o.id}:${o.paymentStatus}", "Payment reported: ${o.listingTitle}", "${o.buyerName} says they paid ${o.paymentMethod.label.lowercase()}. Confirm once you have received it.", "HIGH")
+            if (o.buyerId == uid && o.sellerId != uid && o.paymentStatus == PaymentStatus.SELLER_CONFIRMED)
+                add("mkt:pay:${o.id}:${o.paymentStatus}", "Payment confirmed: ${o.listingTitle}", "${o.sellerName} confirmed your payment.", "INFO")
         }
         enquiries.forEach { e ->
             if (e.sellerId == uid && e.status == EnquiryStatus.OPEN)

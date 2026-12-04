@@ -42,7 +42,10 @@ androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 firebase-ai = { module = "com.google.firebase:firebase-ai" }
+firebase-storage = { module = "com.google.firebase:firebase-storage" }
 firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version = "3.3.0" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version = "3.3.0" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
 firebase-appcheck-recaptcha = { module = "com.google.firebase:firebase-appcheck-recaptcha", version = "20.1.0" }
 firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug" }

@@ -128,17 +128,21 @@ fun MainAppScaffold(
 
     // Marketplace: shared across farms, so it is tied to the Google-signed-in Firebase user.
     val marketVm: com.example.market.MarketplaceViewModel = viewModel(key = "market_$userVmKey")
-    val marketIdentity = remember(firebaseUser?.uid, currentUser, currentFarm) {
-        val uid = firebaseUser?.uid
+    val marketUser by viewModel.marketUser.collectAsStateWithLifecycle()
+    val marketIdentity = remember(marketUser?.uid, marketUser?.isAnonymous, currentUser, currentFarm) {
+        val mu = marketUser
         val farm = currentFarm
-        if (uid == null || farm == null) null
+        if (mu == null || farm == null) null
         else com.example.market.MarketIdentity(
-            uid = uid,
-            displayName = currentUser?.fullName ?: firebaseUser?.displayName ?: "ShambaHub Farmer",
+            uid = mu.uid,
+            displayName = currentUser?.fullName ?: mu.displayName ?: "ShambaHub Farmer",
             farmId = farm.id, district = farm.district, location = farm.location, currency = farm.currency,
-            contact = currentUser?.phoneNumber.orEmpty()
+            contact = currentUser?.phoneNumber.orEmpty(),
+            isGuest = mu.isAnonymous
         )
     }
+    val marketContext = androidx.compose.ui.platform.LocalContext.current
+    val marketRates = remember(marketContext) { com.example.market.PrefsRateStore(marketContext) }
     androidx.compose.runtime.LaunchedEffect(marketIdentity) { marketVm.setIdentity(marketIdentity) }
     val marketOrders by marketVm.orders.collectAsStateWithLifecycle()
     val marketEnquiries by marketVm.enquiries.collectAsStateWithLifecycle()
@@ -640,20 +644,23 @@ FinanceScreen(
                 MainTab.MARKETPLACE -> com.example.market.MarketplaceScreen(
                     vm = marketVm,
                     identity = marketIdentity,
-                    recordedOrderIds = transactions.mapNotNull { t -> t.referenceCode.takeIf { it.startsWith("MKT-") }?.removePrefix("MKT-") }.toSet(),
+                    recordedRefs = transactions.map { it.referenceCode }.filter { it.startsWith("MKT") }.toSet(),
                     farmCurrency = currentFarm?.currency ?: "UGX",
-                    onRecordSale = { o ->
+                    rateStore = marketRates,
+                    onRecordInFinance = { o, amountMinor, note, asSale ->
+                        val what = "${o.quantity} ${o.unit} ${o.listingTitle}"
                         viewModel.recordTransaction(
-                            type = com.example.data.model.TransactionType.INCOME,
-                            category = "Marketplace sale",
-                            description = "${o.quantity} ${o.unit} ${o.listingTitle}",
-                            amountMinor = o.totalMinor,
-                            paymentMethod = "Marketplace",
-                            counterpartyName = o.buyerName,
-                            referenceCode = "MKT-${o.id}"
+                            type = if (asSale) com.example.data.model.TransactionType.INCOME else com.example.data.model.TransactionType.EXPENSE,
+                            category = if (asSale) "Marketplace sale" else "Marketplace purchase",
+                            description = if (note.isBlank()) what else "$what ($note)",
+                            amountMinor = amountMinor,
+                            paymentMethod = o.paymentMethod.label,
+                            counterpartyName = if (asSale) o.buyerName else o.sellerName,
+                            referenceCode = if (asSale) com.example.market.saleReference(o.id) else com.example.market.purchaseReference(o.id)
                         )
                     },
-                    onOpenSettings = { viewModel.selectTab(MainTab.SETTINGS) }
+                    onContinueAsGuest = { viewModel.continueAsMarketGuest { marketVm.notify(it) } },
+                    onGoogleSignedIn = { fbUser -> viewModel.onGoogleCloudConnectedInSession(fbUser) }
                 )
 
                 MainTab.REPORTS -> com.example.ui.reports.ReportsScreen(

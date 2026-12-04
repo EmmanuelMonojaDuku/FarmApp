@@ -25,10 +25,14 @@ data class MarketListing(
     val status: ListingStatus = ListingStatus.ACTIVE,
     val moderationStatus: ModerationStatus = ModerationStatus.OK,
     val moderationNote: String = "",
+    /** Download URLs of up to [MAX_PHOTOS] listing photos in Firebase Storage. */
+    val photoUrls: List<String> = emptyList(),
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L
 ) {
     val isBuyable get() = status == ListingStatus.ACTIVE && quantity > 0 && moderationStatus == ModerationStatus.OK
+
+    companion object { const val MAX_PHOTOS = 5 }
 }
 
 enum class EnquiryStatus { OPEN, REPLIED, CLOSED }
@@ -53,6 +57,15 @@ enum class OrderStatus(val label: String) {
     IN_TRANSIT("In transit"), DELIVERED("Delivered"), CANCELLED("Cancelled")
 }
 
+/** ShambaHub does not move money: buyer and seller settle directly and the order only records the agreed method and status. */
+enum class PaymentMethod(val label: String) {
+    CASH("Cash on delivery"), MOBILE_MONEY("Mobile money"), BANK_TRANSFER("Bank transfer")
+}
+
+enum class PaymentStatus(val label: String) {
+    UNPAID("Unpaid"), BUYER_MARKED_PAID("Buyer says paid"), SELLER_CONFIRMED("Payment confirmed")
+}
+
 data class MarketOrder(
     val id: String,
     val listingId: String,
@@ -70,6 +83,12 @@ data class MarketOrder(
     val currency: String,
     val deliveryNote: String = "",
     val sellerNote: String = "",
+    val paymentMethod: PaymentMethod = PaymentMethod.CASH,
+    val paymentStatus: PaymentStatus = PaymentStatus.UNPAID,
+    /** Mobile-money transaction id or bank reference entered by the buyer. */
+    val paymentRef: String = "",
+    /** Where the seller wants to be paid (e.g. a mobile-money number); set by the seller. */
+    val payoutInfo: String = "",
     val status: OrderStatus = OrderStatus.REQUESTED,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L
@@ -96,5 +115,7 @@ data class MarketIdentity(
     val district: String,
     val location: String,
     val currency: String,
-    val contact: String
+    val contact: String,
+    /** Anonymous guests can browse but not list, enquire, order or report (enforced by firestore.rules too). */
+    val isGuest: Boolean = false
 )

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-shamba \"node --test firestore.test.js firestore.market.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-shamba \"node --test --test-concurrency=1 firestore.test.js firestore.market.test.js storage.test.js\""
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

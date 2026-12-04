@@ -7,6 +7,8 @@ import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -19,6 +21,7 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
         FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
     )
 
+    private val storage get() = FirebaseStorage.getInstance()
     private val listings get() = db.collection("marketListings")
     private val enquiries get() = db.collection("marketEnquiries")
     private val orders get() = db.collection("marketOrders")
@@ -49,6 +52,7 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
         quantity = (d.getLong("quantity") ?: 0L).toInt(), district = d.getString("district").orEmpty(),
         locationText = d.getString("locationText").orEmpty(), status = d.enum("status", ListingStatus.ACTIVE),
         moderationStatus = d.enum("moderationStatus", ModerationStatus.OK), moderationNote = d.getString("moderationNote").orEmpty(),
+        photoUrls = (d.get("photoUrls") as? List<*>)?.filterIsInstance<String>().orEmpty(),
         createdAt = d.ts("createdAt"), updatedAt = d.ts("updatedAt")
     )
 
@@ -67,6 +71,8 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
         quantity = (d.getLong("quantity") ?: 0L).toInt(), unit = d.getString("unit").orEmpty(),
         unitPriceMinor = d.getLong("unitPriceMinor") ?: 0L, totalMinor = d.getLong("totalMinor") ?: 0L, currency = d.getString("currency").orEmpty(),
         deliveryNote = d.getString("deliveryNote").orEmpty(), sellerNote = d.getString("sellerNote").orEmpty(),
+        paymentMethod = d.enum("paymentMethod", PaymentMethod.CASH), paymentStatus = d.enum("paymentStatus", PaymentStatus.UNPAID),
+        paymentRef = d.getString("paymentRef").orEmpty(), payoutInfo = d.getString("payoutInfo").orEmpty(),
         status = d.enum("status", OrderStatus.REQUESTED), createdAt = d.ts("createdAt"), updatedAt = d.ts("updatedAt")
     )
 
@@ -79,12 +85,33 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
     private fun editableFields(l: MarketListing): Map<String, Any> = mapOf(
         "sellerName" to l.sellerName, "sellerFarmId" to l.sellerFarmId, "category" to l.category.name, "title" to l.title.trim(),
         "description" to l.description.trim(), "priceMinor" to l.priceMinor, "currency" to l.currency, "unit" to l.unit.trim(),
-        "quantity" to l.quantity, "district" to l.district.trim(), "locationText" to l.locationText.trim(), "status" to l.status.name,
+        "quantity" to l.quantity, "district" to MarketSearch.normalizeDistrict(l.district), "locationText" to l.locationText.trim(), "status" to l.status.name,
+        "photoUrls" to l.photoUrls.take(MarketListing.MAX_PHOTOS), "searchTokens" to MarketSearch.tokensFor(l.copy(district = MarketSearch.normalizeDistrict(l.district))),
         "clientUpdatedAt" to now(), "updatedAt" to FieldValue.serverTimestamp()
     )
 
     // ── Observers ───────────────────────────────────────────────────────────────────
-    override fun observeBrowse() = listings.whereEqualTo("moderationStatus", "OK").limit(300).asFlow(::toListing)
+    override suspend fun searchListings(query: ListingQuery, cursor: PageCursor?, pageSize: Int) = runCatching {
+        var q: Query = listings.whereEqualTo("moderationStatus", "OK")
+        query.category?.let { q = q.whereEqualTo("category", it.name) }
+        query.district?.let { q = q.whereEqualTo("district", MarketSearch.normalizeDistrict(it)) }
+        MarketSearch.serverTerm(query.text)?.let { q = q.whereArrayContains("searchTokens", it) }
+        q = q.orderBy("createdAt", Query.Direction.DESCENDING)
+        val found = mutableListOf<MarketListing>()
+        var position = cursor?.raw as? DocumentSnapshot
+        var exhausted = false
+        var rounds = 0
+        // Status/stock/word filters run on the phone, so top up from further pages until a page is worth showing.
+        while (found.size < pageSize && !exhausted && rounds++ < 4) {
+            val page = (if (position != null) q.startAfter(position) else q).limit(pageSize.toLong()).get().await()
+            page.documents.mapNotNull { runCatching { toListing(it) }.getOrNull() }
+                .filter { it.isBuyable && MarketSearch.matchesAll(it, query.text) }
+                .let { found += it }
+            exhausted = page.size() < pageSize
+            position = page.documents.lastOrNull() ?: position
+        }
+        ListingPage(found, if (exhausted) null else position?.let { PageCursor(it) })
+    }
     override fun observeMyListings(uid: String) = listings.whereEqualTo("sellerId", uid).asFlow(::toListing)
 
     override fun observeEnquiries(uid: String): Flow<List<MarketEnquiry>> = combine(
@@ -108,12 +135,24 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
     override fun observeModeratedListings() = listings.whereIn("moderationStatus", listOf("FLAGGED", "REMOVED")).asFlow(::toListing)
 
     // ── Mutations ───────────────────────────────────────────────────────────────────
-    override suspend fun saveListing(listing: MarketListing) = runCatching {
-        if (listing.createdAt == 0L && listing.id.isBlank()) {
+    override fun newListingId(): String = UUID.randomUUID().toString()
+
+    override suspend fun uploadPhoto(uid: String, listingId: String, jpeg: ByteArray) = runCatching {
+        val ref = storage.reference.child("marketListings/$uid/$listingId/${UUID.randomUUID()}.jpg")
+        ref.putBytes(jpeg, StorageMetadata.Builder().setContentType("image/jpeg").build()).await()
+        ref.downloadUrl.await().toString()
+    }
+
+    override suspend fun deletePhotos(urls: List<String>) {
+        urls.forEach { url -> runCatching { storage.getReferenceFromUrl(url).delete().await() } }
+    }
+
+    override suspend fun saveListing(listing: MarketListing, isNew: Boolean) = runCatching {
+        if (isNew) {
             val data = editableFields(listing) + mapOf(
                 "sellerId" to listing.sellerId, "moderationStatus" to "OK", "createdAt" to FieldValue.serverTimestamp()
             )
-            listings.document(UUID.randomUUID().toString()).set(data).await()
+            listings.document(listing.id.ifBlank { newListingId() }).set(data).await()
         } else {
             listings.document(listing.id).update(editableFields(listing)).await()
         }
@@ -147,7 +186,7 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
         Unit
     }
 
-    override suspend fun placeOrder(listing: MarketListing, buyer: MarketIdentity, quantity: Int, deliveryNote: String) = runCatching {
+    override suspend fun placeOrder(listing: MarketListing, buyer: MarketIdentity, quantity: Int, deliveryNote: String, paymentMethod: PaymentMethod) = runCatching {
         MarketRules.validateOrder(listing, quantity, buyer.uid)?.let { throw IllegalStateException(it) }
         orders.document(UUID.randomUUID().toString()).set(
             mapOf(
@@ -155,13 +194,14 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
                 "buyerId" to buyer.uid, "buyerName" to buyer.displayName, "buyerContact" to buyer.contact, "quantity" to quantity,
                 "unit" to listing.unit, "unitPriceMinor" to listing.priceMinor, "totalMinor" to MarketRules.orderTotal(listing.priceMinor, quantity),
                 "currency" to listing.currency, "deliveryNote" to deliveryNote.trim(), "status" to "REQUESTED",
+                "paymentMethod" to paymentMethod.name, "paymentStatus" to PaymentStatus.UNPAID.name,
                 "clientUpdatedAt" to now(), "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
             )
         ).await()
         Unit
     }
 
-    override suspend fun updateOrderStatus(order: MarketOrder, to: OrderStatus, actorUid: String, sellerContact: String, sellerNote: String) = runCatching {
+    override suspend fun updateOrderStatus(order: MarketOrder, to: OrderStatus, actorUid: String, sellerContact: String, sellerNote: String, payoutInfo: String) = runCatching {
         val isSeller = order.sellerId == actorUid
         check(isSeller || order.buyerId == actorUid) { "Not your order" }
         db.runTransaction { tx ->
@@ -187,6 +227,32 @@ class FirestoreMarketplaceRepository(private val db: FirebaseFirestore) : Market
             val changes = mutableMapOf<String, Any>("status" to to.name, "clientUpdatedAt" to now(), "updatedAt" to FieldValue.serverTimestamp())
             if (isSeller && sellerContact.isNotBlank()) changes["sellerContact"] = sellerContact.trim()
             if (isSeller && sellerNote.isNotBlank()) changes["sellerNote"] = sellerNote.trim()
+            if (isSeller && payoutInfo.isNotBlank()) changes["payoutInfo"] = payoutInfo.trim()
+            tx.update(oRef, changes)
+            null
+        }.await()
+        Unit
+    }
+
+    override suspend fun updatePayment(order: MarketOrder, actorUid: String, to: PaymentStatus?, method: PaymentMethod?, ref: String, payoutInfo: String?) = runCatching {
+        val isSeller = order.sellerId == actorUid
+        check(isSeller || order.buyerId == actorUid) { "Not your order" }
+        db.runTransaction { tx ->
+            val oRef = orders.document(order.id)
+            val current = toOrder(tx.get(oRef))
+            val changes = mutableMapOf<String, Any>("clientUpdatedAt" to now(), "updatedAt" to FieldValue.serverTimestamp())
+            if (to != null && to != current.paymentStatus) {
+                check(MarketRules.canChangePayment(current.status, current.paymentStatus, to, isSeller)) {
+                    "Payment cannot change from ${current.paymentStatus.label} to ${to.label} while the order is ${current.status.label.lowercase()}"
+                }
+                changes["paymentStatus"] = to.name
+                if (!isSeller) {
+                    changes["paymentMethod"] = (method ?: current.paymentMethod).name
+                    changes["paymentRef"] = ref.trim()
+                }
+            }
+            if (isSeller && payoutInfo != null) changes["payoutInfo"] = payoutInfo.trim()
+            check(changes.size > 2) { "Nothing to update" }
             tx.update(oRef, changes)
             null
         }.await()

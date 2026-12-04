@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Marketplace listing photos. Path: marketListings/{sellerUid}/{listingId}/{file}
+// Anyone signed in (including anonymous guests browsing) can view; only the owning Google-signed-in
+// seller can upload, and only small images. The app compresses photos to well under the limit first.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /marketListings/{uid}/{listingId}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null &&
+                               request.auth.uid == uid &&
+                               request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+                               request.resource.size < 1024 * 1024 &&
+                               request.resource.contentType.matches('image/(jpeg|png|webp)') &&
+                               fileName.size() <= 100;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
