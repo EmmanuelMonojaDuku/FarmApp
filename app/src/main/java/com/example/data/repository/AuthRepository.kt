@@ -4,6 +4,7 @@ import com.example.data.database.AuditLogDao
 import com.example.data.database.FarmDao
 import com.example.data.database.UserDao
 import com.example.data.database.hashPassword
+import com.example.security.PasswordHasher
 import com.example.data.model.AuditLogEntity
 import com.example.data.model.UserEntity
 import com.example.data.model.UserRole
@@ -35,22 +36,28 @@ class AuthRepository(
             return Result.failure(Exception("This account has been deactivated by an administrator."))
         }
 
-        val hashed = hashPassword(password)
-        if (user.passwordHash != hashed) {
+        val check = PasswordHasher.verify(password, user.passwordHash)
+        if (check == PasswordHasher.Verification.NO_MATCH) {
             return Result.failure(Exception("Incorrect password. Please try again."))
         }
+        // Accounts created with an older, weaker hash are upgraded the first time their owner signs in.
+        val signedIn = if (check == PasswordHasher.Verification.MATCH_UPGRADE) {
+            val upgraded = hashPassword(password)
+            userDao.updatePasswordHash(user.id, upgraded)
+            user.copy(passwordHash = upgraded)
+        } else user
 
-        _currentUser.value = user
+        _currentUser.value = signedIn
         auditLogDao?.insertLog(
             AuditLogEntity(
-                farmId = user.activeFarmId,
-                userId = user.id,
-                actorName = user.fullName,
+                farmId = signedIn.activeFarmId,
+                userId = signedIn.id,
+                actorName = signedIn.fullName,
                 action = "USER_LOGIN",
-                details = "${user.role.name} signed in"
+                details = "${signedIn.role.name} signed in"
             )
         )
-        return Result.success(user)
+        return Result.success(signedIn)
     }
 
     suspend fun register(
@@ -141,7 +148,7 @@ class AuthRepository(
     suspend fun changePassword(userId: String, currentPass: String, newPass: String): Result<Unit> {
         val user = userDao.getUserById(userId)
             ?: return Result.failure(Exception("User not found."))
-        if (user.passwordHash != hashPassword(currentPass)) {
+        if (PasswordHasher.verify(currentPass, user.passwordHash) == PasswordHasher.Verification.NO_MATCH) {
             return Result.failure(Exception("Current password is incorrect."))
         }
         if (newPass.length < 6) {
@@ -273,7 +280,7 @@ class AuthRepository(
             id = firebaseUid,
             fullName = resolvedName,
             email = cleanEmail,
-            passwordHash = hashPassword("google_oauth_$firebaseUid"),
+            passwordHash = PasswordHasher.unusablePassword(),
             phoneNumber = "",
             role = UserRole.FARMER,
             activeFarmId = null,

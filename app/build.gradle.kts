@@ -8,6 +8,9 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Room writes the schema of every database version here; migration tests replay them. Commit new files.
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -64,7 +67,8 @@ android {
     buildConfig = true
   }
   // The public website and the in-app public pages read the same copy from /content (one source of truth).
-  sourceSets { getByName("main") { assets.directories.add("../content") } }
+  sourceSets { getByName("main") { assets.directories.add("../content") }
+    getByName("test") { assets.directories.add("$projectDir/schemas") } }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
     includeInApk = false
@@ -134,6 +138,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  testImplementation(libs.androidx.room.testing)
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)

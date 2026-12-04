@@ -121,3 +121,15 @@ the Cookie Policy and add a consent banner at the same time). The website sets n
 `/forgot-password` and `/verify-email` explain how to use the app. Email verification and password reset are not
 email-based in the app today, and the legal pages describe current behaviour only. Have a qualified lawyer review
 the Privacy Policy, Terms and Cookie Policy before launch.
+
+## Security and data safety
+
+- **Passwords** are hashed with PBKDF2-HMAC-SHA256 and a random salt per password (`security/PasswordHasher.kt`).
+  Accounts made with the earlier unsalted-per-user SHA-256 scheme still sign in and are upgraded on that sign-in.
+  The iteration count is stored with each hash; raise `PasswordHasher.ITERATIONS` to strengthen new hashes.
+- **Database upgrades never wipe data.** Changing the Room schema without a migration now fails the build's tests.
+  Bump `version`, add a `Migration` to `ShambaHubDatabase.ALL_MIGRATIONS`, build once to export
+  `app/schemas/.../<version>.json`, commit it, and update the version in `SecurityHardeningTest`.
+- **Farm roles**: Farm Manager, Supervisor, Farm Worker, Accountant, Veterinary Professional, Agronomist, Viewer
+  (`security/FarmRole.kt`) are presets of the per-member switches; owners can fine-tune each switch.
+- Details and open items: `docs/IMPLEMENTATION_ASSESSMENT.md`.

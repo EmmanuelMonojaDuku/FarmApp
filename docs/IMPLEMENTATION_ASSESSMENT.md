@@ -58,9 +58,11 @@ Public website and legal pages: **Full** (delivered earlier; informational only)
 1. **Local password hashing is weak** (fixed-salt SHA-256, `hashPassword`) and login is entirely local. A device
    export lets anyone brute-force the demo-style accounts. Real accounts should move to Firebase Auth
    (email/password) or the local scheme should be replaced by per-user-salted PBKDF2/Argon2. *Security, high.*
-2. **Tenant isolation is client-side for farm data.** Farm records only reach Firestore through the sync path;
-   rules coverage for synced farm collections should be re-verified, then extended to roles. Marketplace rules are
-   tested; farm-sync rules have a test file (`firestore.test.js`) but role granularity is limited to the 3 roles.
+2. **Tenant isolation (corrected after re-check).** Synced farm data lives under `users/{uid}/…` and the rules
+   allow only that uid, with typed validation per collection and a default-deny fallback; emulator tests cover
+   cross-user denial. So isolation in the cloud is strong but is *per account*: there is no shared farm in the cloud,
+   and workers/managers exist only on the owner's device. True multi-user farms (and cooperatives) need a shared
+   `farms/{farmId}/members` model, which is the next architectural step, not a rules patch.
 3. **`fallbackToDestructiveMigration(dropAllTables = true)`** — an unmigrated schema bump deletes all local data.
    Remove it and add `exportSchema = true` plus migration tests before any release.
 4. **Roles** are `FARMER / FARM_WORKER / ADMIN` + per-worker flags. The prompt's 10 roles need a permission model
@@ -106,5 +108,6 @@ provider and key), payments/billing (needs provider account), IoT (no fabricated
 | Phase | State |
 |---|---|
 | 1 Audit | Done (this document) |
+| 1b Hardening (step 1) | **Done**: PBKDF2 per-user-salt passwords with silent upgrade of old hashes; destructive migration removed (only v1 may be wiped) + schema export + migration-coverage tests; roles Accountant / Veterinary Professional / Agronomist / Viewer added to the existing permission switches. **Not done**: tamper-proof audit log, view/edit split per module, shared multi-user farm model, rules role matrix (blocked on that model). |
 | 21 Public website and legal | Done (see README) |
 | All others | Not started; see section 6 |

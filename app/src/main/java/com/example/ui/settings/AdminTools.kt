@@ -1,5 +1,7 @@
 package com.example.ui.settings
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AuditLogEntity
 import com.example.data.model.FarmMemberEntity
+import com.example.security.FarmRole
 import com.example.ui.components.EmptyStateView
 import com.example.ui.platform.InfoCard
 import com.example.ui.platform.ScreenHeader
@@ -20,14 +23,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val ROLE_LABELS = listOf("Farm Worker", "Supervisor", "Farm Manager")
+private val ROLE_LABELS = FarmRole.assignable.map { it.label }
 
 /** Preset permission bundles per role label; owners can still fine-tune each switch afterwards. */
-fun presetFor(m: FarmMemberEntity, role: String): FarmMemberEntity = when (role) {
-    "Farm Manager" -> m.copy(roleLabel = role, canManagePoultry = true, canRecordFeed = true, canRecordHealth = true, canRecordMortality = true, canRecordEggs = true, canViewFinance = true, canManageSettings = false)
-    "Supervisor" -> m.copy(roleLabel = role, canManagePoultry = true, canRecordFeed = true, canRecordHealth = true, canRecordMortality = true, canRecordEggs = true, canViewFinance = false, canManageSettings = false)
-    else -> m.copy(roleLabel = role, canManagePoultry = true, canRecordFeed = true, canRecordHealth = false, canRecordMortality = true, canRecordEggs = true, canViewFinance = false, canManageSettings = false)
-}
+fun presetFor(m: FarmMemberEntity, role: String): FarmMemberEntity = (FarmRole.fromLabel(role) ?: FarmRole.WORKER).applyTo(m)
 
 @Composable
 fun PermissionEditorScreen(members: List<FarmMemberEntity>, canEdit: Boolean, onSave: (FarmMemberEntity) -> Unit) {
@@ -45,7 +44,7 @@ fun PermissionEditorScreen(members: List<FarmMemberEntity>, canEdit: Boolean, on
                             Text(m.memberName, style = MaterialTheme.typography.titleSmall)
                             Text(m.memberEmail, style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                                ROLE_LABELS.forEach { r -> FilterChip(selected = m.roleLabel == r, onClick = { onSave(presetFor(m, r)) }, label = { Text(r) }) }
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { ROLE_LABELS.forEach { r -> FilterChip(selected = m.roleLabel == r, onClick = { onSave(presetFor(m, r)) }, label = { Text(r) }) } }
                             }
                             Perm("Manage livestock & flocks", m.canManagePoultry) { onSave(m.copy(canManagePoultry = it)) }
                             Perm("Record feed, stock & crops", m.canRecordFeed) { onSave(m.copy(canRecordFeed = it)) }

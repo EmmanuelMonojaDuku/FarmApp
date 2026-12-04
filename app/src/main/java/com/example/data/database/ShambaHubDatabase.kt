@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
         NotificationPrefsEntity::class
     ],
     version = 7,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class ShambaHubDatabase : RoomDatabase() {
@@ -408,6 +408,9 @@ abstract class ShambaHubDatabase : RoomDatabase() {
             }
         }
 
+        /** Every migration, in order. `MigrationCoverageTest` fails if a version bump has no migration here. */
+        val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+
         @Volatile
         private var INSTANCE: ShambaHubDatabase? = null
 
@@ -418,8 +421,10 @@ abstract class ShambaHubDatabase : RoomDatabase() {
                     ShambaHubDatabase::class.java,
                     "shambahub_database"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(*ALL_MIGRATIONS)
+                    // Only the long-dead version 1 may be wiped. Every other schema change must ship a migration: a
+                    // missing one now fails loudly instead of silently deleting the farmer's records.
+                    .fallbackToDestructiveMigrationFrom(true, 1)
                     .addCallback(ShambaDatabaseCallback(scope))
                     .build()
                 INSTANCE = instance
@@ -1136,9 +1141,5 @@ suspend fun populateInitialData(db: ShambaHubDatabase) {
     }
 }
 
-fun hashPassword(password: String): String {
-    val digest = java.security.MessageDigest.getInstance("SHA-256")
-    val salted = "shambahub_ea_v1:$password"
-    val bytes = digest.digest(salted.toByteArray(Charsets.UTF_8))
-    return bytes.joinToString("") { "%02x".format(it) }
-}
+/** Hashes a password for storage. See [com.example.security.PasswordHasher] for the scheme. */
+fun hashPassword(password: String): String = com.example.security.PasswordHasher.hash(password)
