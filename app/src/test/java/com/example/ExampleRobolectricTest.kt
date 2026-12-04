@@ -32,6 +32,8 @@ class ExampleRobolectricTest {
   @Test
   fun `main activity launches and displays auth screen`() {
     composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("public_sign_in").performClick()
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("ShambaHub").assertIsDisplayed()
     composeTestRule.onNodeWithTag("auth_submit_button").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("forgot_password_button").performScrollTo().assertIsDisplayed()
@@ -40,6 +42,8 @@ class ExampleRobolectricTest {
 
   @Test
   fun `demo farmer login navigates to dashboard`() {
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("public_sign_in").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("demo_farmer_button").performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = 8000) {
@@ -53,6 +57,8 @@ class ExampleRobolectricTest {
 
   @Test
   fun `demo worker does not see finance module by default`() {
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("public_sign_in").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("demo_worker_button").performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = 8000) {
@@ -68,6 +74,8 @@ class ExampleRobolectricTest {
   @Test
   fun `demo admin shows admin console tab`() {
     composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("public_sign_in").performClick()
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("demo_admin_button").performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = 8000) {
       runCatching {
@@ -82,6 +90,8 @@ class ExampleRobolectricTest {
 
   @Test
   fun `demo farmer can open ShambaAI assistant and analytics forecast tabs`() {
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("public_sign_in").performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("demo_farmer_button").performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = 8000) {

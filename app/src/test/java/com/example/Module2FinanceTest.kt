@@ -186,6 +186,8 @@ class Module2FinanceTest {
     @Test
     fun `farmer can view enterprise P&L, export CSV, create budget, and settle receivable invoice`() {
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("public_sign_in").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("demo_farmer_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 8000) {
             runCatching {

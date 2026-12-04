@@ -767,6 +767,32 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ───────────────────────── Public website / in-app contact form ─────────────────────────
+    // Write-only for visitors (anonymous or signed in). Nobody can read, change or delete messages from a client;
+    // the team reads them in the Firebase console. A visitor's uid may write at most one message per minute: the
+    // message and the /contactLimits/{uid} stamp must be committed in the same batch.
+    match /contactLimits/{uid} {
+      allow create, update: if isSignedIn() && request.auth.uid == uid &&
+                               incoming().keys().hasOnly(['lastAt']) &&
+                               incoming().lastAt == request.time &&
+                               (resource == null || resource.data.lastAt + duration.value(60, 's') <= request.time);
+      allow read, delete: if false;
+    }
+
+    match /contactMessages/{messageId} {
+      allow create: if isSignedIn() && isValidId(messageId) &&
+                       incoming().keys().hasOnly(['uid', 'name', 'email', 'subject', 'message', 'source', 'createdAt']) &&
+                       incoming().uid == request.auth.uid &&
+                       isBoundedString(incoming().name, 1, 100) &&
+                       isBoundedString(incoming().email, 3, 200) && incoming().email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$') &&
+                       isBoundedString(incoming().subject, 1, 150) &&
+                       isBoundedString(incoming().message, 10, 2000) &&
+                       incoming().source in ['website', 'app'] &&
+                       incoming().createdAt == request.time &&
+                       getAfter(/databases/$(database)/documents/contactLimits/$(request.auth.uid)).data.lastAt == request.time;
+      allow read, update, delete: if false;
+    }
+
     match /marketReports/{reportId} {
       allow get, list: if isSignedIn() && (existing().reporterId == request.auth.uid || isModerator());
       // One report per reporter per listing: the document id encodes both.

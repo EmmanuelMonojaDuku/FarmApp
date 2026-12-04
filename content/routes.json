@@ -1,0 +1,67 @@
+[
+  {
+    "path": "/",
+    "title": "ShambaHub \u2014 One platform. Every farm. Smarter farming.",
+    "description": "Manage livestock, crops, finances, people and everyday farm activities in one platform. ShambaHub helps farms in Uganda and East Africa keep clear records and plan ahead."
+  },
+  {
+    "path": "/about",
+    "title": "About ShambaHub",
+    "description": "What ShambaHub is, why it exists, our mission, vision and values, and who the platform is for."
+  },
+  {
+    "path": "/features",
+    "title": "Features \u2014 12 modules for running a farm | ShambaHub",
+    "description": "Explore ShambaHub's 12 modules: crops, livestock, operations, finance, workforce, marketplace, planning, farm intelligence, reports, notifications and settings."
+  },
+  {
+    "path": "/how-it-works",
+    "title": "How ShambaHub works",
+    "description": "From creating an account to using insights: the six steps of managing a farm with ShambaHub."
+  },
+  {
+    "path": "/contact",
+    "title": "Contact ShambaHub",
+    "description": "Send a message to the ShambaHub team."
+  },
+  {
+    "path": "/privacy",
+    "title": "Privacy Policy | ShambaHub",
+    "description": "What information ShambaHub collects, how it is used, stored and protected, and your rights."
+  },
+  {
+    "path": "/terms",
+    "title": "Terms of Service | ShambaHub",
+    "description": "The terms for using ShambaHub, including marketplace and AI recommendation disclaimers."
+  },
+  {
+    "path": "/cookies",
+    "title": "Cookie Policy | ShambaHub",
+    "description": "How the ShambaHub website uses cookies and similar technologies."
+  },
+  {
+    "path": "/help",
+    "title": "Help Centre | ShambaHub",
+    "description": "Answers about registration, farm setup, enterprises, finance, the marketplace and the AI assistant."
+  },
+  {
+    "path": "/login",
+    "title": "Sign in | ShambaHub",
+    "description": "Sign in to ShambaHub in the app."
+  },
+  {
+    "path": "/register",
+    "title": "Create your ShambaHub account",
+    "description": "Create an account and register your farm in the ShambaHub app."
+  },
+  {
+    "path": "/forgot-password",
+    "title": "Forgot password | ShambaHub",
+    "description": "How to reset your ShambaHub password."
+  },
+  {
+    "path": "/verify-email",
+    "title": "Email verification | ShambaHub",
+    "description": "How email verification works in ShambaHub."
+  }
+]

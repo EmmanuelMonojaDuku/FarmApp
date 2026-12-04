@@ -63,6 +63,8 @@ android {
     compose = true
     buildConfig = true
   }
+  // The public website and the in-app public pages read the same copy from /content (one source of truth).
+  sourceSets { getByName("main") { assets.directories.add("../content") } }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
     includeInApk = false

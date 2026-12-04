@@ -1,0 +1,561 @@
+{
+  "config": {
+    "brand": "ShambaHub",
+    "tagline": "One platform. Every farm. Smarter farming.",
+    "siteUrl": "",
+    "supportEmail": "",
+    "privacyEmail": "",
+    "phone": "",
+    "location": "",
+    "operatorName": "",
+    "appLinks": {
+      "android": ""
+    },
+    "social": {
+      "facebook": "",
+      "x": "",
+      "instagram": "",
+      "linkedin": "",
+      "youtube": "",
+      "whatsapp": ""
+    },
+    "legalUpdated": "4 December 2026",
+    "_note": "Fill these in when real details exist. Blank values are hidden or shown as 'To be confirmed'; nothing here is invented."
+  },
+  "hero": {
+    "title": "One platform. Every farm. Smarter farming.",
+    "description": "Manage your entire farming operation with intelligent tools for livestock, crops, finances, production and everyday farm activities — all from one platform.",
+    "value": "Records, money, people and plans for every enterprise on your farm, together in one place and available even when the network is not."
+  },
+  "modules": [
+    {
+      "key": "overview",
+      "icon": "layout-dashboard",
+      "name": "Overview and Farm Insights",
+      "summary": "A single view of how your farm is doing today.",
+      "capabilities": [
+        "Farm summary with key figures",
+        "Switch between farm enterprises",
+        "Quick access to every module you are allowed to use"
+      ]
+    },
+    {
+      "key": "crops",
+      "icon": "sprout",
+      "name": "Crop Management",
+      "summary": "Follow every crop cycle from planting to harvest.",
+      "capabilities": [
+        "Crop cycles with field, area, planting and expected harvest dates",
+        "Notes on fertilizer, irrigation, pests and disease",
+        "Harvested quantity per cycle"
+      ]
+    },
+    {
+      "key": "livestock",
+      "icon": "bird",
+      "name": "Livestock Management",
+      "summary": "Keep animal and poultry records in order.",
+      "capabilities": [
+        "Poultry batches, production and mortality records",
+        "Breeding records",
+        "Health and vaccination records"
+      ]
+    },
+    {
+      "key": "operations",
+      "icon": "wrench",
+      "name": "Farm Operations",
+      "summary": "Run the daily work behind the farm.",
+      "capabilities": [
+        "Health, supplies and stock records",
+        "Equipment and maintenance",
+        "Customer and supplier contacts"
+      ]
+    },
+    {
+      "key": "finance",
+      "icon": "wallet",
+      "name": "Finance",
+      "summary": "Know what comes in and what goes out.",
+      "capabilities": [
+        "Income and expense records by enterprise",
+        "Invoices, loans and assets",
+        "Amounts kept in whole minor units, so totals add up exactly"
+      ]
+    },
+    {
+      "key": "people",
+      "icon": "users",
+      "name": "People and Workforce",
+      "summary": "Organise the people who run the farm.",
+      "capabilities": [
+        "Team members with roles and permissions",
+        "Attendance records",
+        "Role-based access to modules"
+      ]
+    },
+    {
+      "key": "marketplace",
+      "icon": "store",
+      "name": "Marketplace",
+      "summary": "Buy and sell with other ShambaHub farms.",
+      "capabilities": [
+        "Listings with photos, search and filters",
+        "Enquiries and order tracking",
+        "Payment tracking between buyer and seller (ShambaHub does not process payments)"
+      ]
+    },
+    {
+      "key": "planning",
+      "icon": "calendar-check",
+      "name": "Planning and Tasks",
+      "summary": "Plan the work and see what is overdue.",
+      "capabilities": [
+        "Tasks with category, priority, assignee and due date",
+        "Overdue, upcoming and completed views",
+        "Overdue tasks raise alerts in Notifications"
+      ]
+    },
+    {
+      "key": "intelligence",
+      "icon": "sparkles",
+      "name": "Farm Intelligence",
+      "summary": "AI-assisted advice and forecasts based on your records.",
+      "capabilities": [
+        "A farm assistant you can ask questions",
+        "Forecasts from your recorded figures",
+        "Informational only: it does not replace professional advice"
+      ]
+    },
+    {
+      "key": "reports",
+      "icon": "bar-chart-3",
+      "name": "Reports and Analytics",
+      "summary": "Turn records into reports you can share.",
+      "capabilities": [
+        "Financial, production and activity reports",
+        "Export to CSV, Excel and PDF",
+        "Filter by enterprise and period"
+      ]
+    },
+    {
+      "key": "notifications",
+      "icon": "bell",
+      "name": "Notifications",
+      "summary": "Stay on top of what needs attention.",
+      "capabilities": [
+        "Automatic alerts for overdue tasks, low stock and feed, unpaid invoices, loan instalments and broken equipment",
+        "Choose which alerts you want",
+        "Hand-off to SMS, email or WhatsApp apps on your phone"
+      ]
+    },
+    {
+      "key": "settings",
+      "icon": "settings",
+      "name": "Settings",
+      "summary": "Set up the farm and control who can do what.",
+      "capabilities": [
+        "Farm profile, currency and location",
+        "Roles and permissions",
+        "Audit history of important changes"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Create a ShambaHub account",
+      "body": "Register with your details, or sign in with Google to keep your data backed up and available across devices."
+    },
+    {
+      "title": "Register your farm",
+      "body": "Enter your farm's name, location and currency so records and reports use the right settings."
+    },
+    {
+      "title": "Add farming enterprises",
+      "body": "Set up each enterprise you run, such as poultry, crops or other livestock, and manage them side by side."
+    },
+    {
+      "title": "Record farm activities",
+      "body": "Log production, expenses, sales, health records and tasks as they happen, even without a connection."
+    },
+    {
+      "title": "Monitor performance and finances",
+      "body": "Follow income, costs and output on the overview, and produce reports when you need them."
+    },
+    {
+      "title": "Use intelligent insights",
+      "body": "Ask the farm assistant and review forecasts built from your own records to support your decisions."
+    }
+  ],
+  "benefits": [
+    "Organize farming operations",
+    "Monitor production",
+    "Manage multiple agricultural enterprises",
+    "Track expenses and income",
+    "Improve operational planning",
+    "Make informed decisions",
+    "Access your farm information from one platform"
+  ],
+  "about": {
+    "intro": "ShambaHub is a farm-management platform that brings the records, money, people and plans of a farm into one app. It is built for farmers in Uganda and East Africa, with money in local currencies and tools that keep working with a patchy connection.",
+    "background": "Many farms run on notebooks, messages and memory. That makes it hard to see which enterprise earns, what a flock costs to keep, or what needs doing this week. ShambaHub started as a poultry record-keeping app and has grown into a platform covering crops, livestock, finance, workforce, a marketplace and reporting.",
+    "mission": "To help farmers organise their operations and make better-informed decisions with simple, dependable digital tools.",
+    "vision": "A farming community where every farm, small or large, can keep clear records, plan ahead and trade with confidence.",
+    "values": [
+      {
+        "title": "Practical first",
+        "body": "Features exist to save a farmer time, not to add paperwork."
+      },
+      {
+        "title": "Your data is yours",
+        "body": "Farm records belong to the farm that created them. See our Privacy Policy for how they are handled."
+      },
+      {
+        "title": "Honest advice",
+        "body": "AI suggestions are informational and are labelled that way. They do not replace a vet, agronomist or financial adviser."
+      },
+      {
+        "title": "Works where you work",
+        "body": "Records are saved on the device first, so you can keep working when the network drops."
+      }
+    ],
+    "problem": "Farm information is scattered across notebooks, phone messages and memory. Without one reliable record it is hard to track costs and income per enterprise, plan the season, supervise a team or find buyers.",
+    "operations": [
+      {
+        "title": "Poultry and livestock",
+        "body": "Batches, production, mortality, health and breeding records."
+      },
+      {
+        "title": "Crops",
+        "body": "Crop cycles, activities and yields."
+      },
+      {
+        "title": "Mixed farms",
+        "body": "Several enterprises under one farm, each with its own figures."
+      },
+      {
+        "title": "Farms with staff",
+        "body": "Roles, permissions and attendance for the people who work on the farm."
+      }
+    ],
+    "audience": [
+      "Smallholder and commercial farmers",
+      "Farm managers and supervisors",
+      "Farm workers who record daily activity",
+      "Farmers who want to buy from or sell to other farms"
+    ]
+  },
+  "faqs": [
+    {
+      "group": "Getting started",
+      "q": "How do I create an account?",
+      "a": "Open the ShambaHub app and choose Create Account (the Register Farm tab). Enter your details and a password, then follow the farm setup. You can also sign in with Google."
+    },
+    {
+      "group": "Getting started",
+      "q": "How do I set up my farm?",
+      "a": "After creating an account the app guides you through registering your farm: its name, location and currency. You can change these later in Settings."
+    },
+    {
+      "group": "Getting started",
+      "q": "Is there email verification?",
+      "a": "ShambaHub does not send verification emails. In Settings the app shows an email-verified badge, and a button that marks your email as verified on your own say-so; it does not check your inbox. Accounts that use Google sign-in are marked verified because Google has verified the address."
+    },
+    {
+      "group": "Getting started",
+      "q": "I forgot my password. What can I do?",
+      "a": "On the sign-in screen choose Forgot Password. For accounts created on a device, the app shows a one-time code on that same device and lets you set a new password. It does not send email. Accounts that use Google sign-in are managed through your Google account."
+    },
+    {
+      "group": "Enterprises",
+      "q": "How do I add an enterprise?",
+      "a": "Open the Enterprises section, choose to add an enterprise, then give it a name and type. You can switch between enterprises from the overview."
+    },
+    {
+      "group": "Enterprises",
+      "q": "Can I run several enterprises on one farm?",
+      "a": "Yes. Each enterprise keeps its own records and figures, and reports can be filtered by enterprise."
+    },
+    {
+      "group": "Finance",
+      "q": "How do I record income and expenses?",
+      "a": "Open Finance and add a transaction, choosing income or expense, a category, an amount and, if relevant, the enterprise it belongs to."
+    },
+    {
+      "group": "Finance",
+      "q": "Which currencies are supported?",
+      "a": "Farms keep their books in their own currency. The Marketplace supports UGX, KES, TZS and USD, and can convert a sale or purchase into your farm's currency using an exchange rate that you confirm."
+    },
+    {
+      "group": "Marketplace",
+      "q": "Do I need an account to browse the Marketplace?",
+      "a": "No. You can browse as a guest. To list items, enquire, order or report you need to sign in with Google."
+    },
+    {
+      "group": "Marketplace",
+      "q": "Does ShambaHub handle payments?",
+      "a": "No. Buyer and seller arrange payment themselves, for example cash on delivery, mobile money or bank transfer. The order records the agreed method and whether the buyer says they paid and the seller confirmed it."
+    },
+    {
+      "group": "Marketplace",
+      "q": "How many photos can a listing have?",
+      "a": "Up to five. Photos are reduced in size on your phone before they are uploaded."
+    },
+    {
+      "group": "AI assistant",
+      "q": "What can the farm assistant do?",
+      "a": "It answers farming questions and produces forecasts using figures from your records. Its answers are informational. For animal health, crop protection, legal or financial decisions, consult a qualified professional."
+    },
+    {
+      "group": "AI assistant",
+      "q": "What data does the assistant see?",
+      "a": "When you use an AI feature, the question and the relevant farm figures are sent to Google's Gemini models through Firebase AI to produce a reply. See the Privacy Policy."
+    },
+    {
+      "group": "Support",
+      "q": "How do I contact support?",
+      "a": "Use the Contact page. Your message is sent to the ShambaHub team."
+    }
+  ],
+  "legal": {
+    "privacy": {
+      "title": "Privacy Policy",
+      "summary": "How ShambaHub collects, uses and protects information.",
+      "sections": [
+        {
+          "heading": "Overview",
+          "paragraphs": [
+            "This policy explains what information the ShambaHub app and website handle, why, and what choices you have. It describes how the product works today. If the product changes, this policy will be updated and the date at the top will change."
+          ]
+        },
+        {
+          "heading": "Information we collect",
+          "paragraphs": [],
+          "bullets": [
+            "Account information: your name, email address, phone number (if you give one), role, and a password, which the app stores on your device as a one-way hash rather than in plain text. If you sign in with Google, Google provides your name, email address and profile identifier to Firebase Authentication.",
+            "Farm and enterprise information: farm name, location, district, currency, enterprises and their settings.",
+            "Financial and operational records: transactions, invoices, loans, assets, livestock and poultry records, crop cycles, health records, supplies, equipment, tasks, attendance and similar records you enter.",
+            "Uploaded files and images: photos you attach to Marketplace listings.",
+            "Marketplace information: listings, enquiries, orders and reports. Other signed-in users can see a listing's title, description, price, photos, district, place and seller name. Order participants see each other's name and the contact number you have saved.",
+            "Messages you send us through the Contact form: your name, email address, subject and message.",
+            "Technical information needed to run the service, for example sign-in state and error information produced by the Firebase services we use."
+          ]
+        },
+        {
+          "heading": "How we use information",
+          "paragraphs": [],
+          "bullets": [
+            "To provide the app: show your records, calculate figures and produce reports.",
+            "To back up and sync your data when you sign in with Google.",
+            "To run the Marketplace between farms.",
+            "To produce AI answers and forecasts when you ask for them.",
+            "To respond to messages and support requests.",
+            "To keep the service secure and prevent abuse, for example by limiting how often the Contact form can be used."
+          ]
+        },
+        {
+          "heading": "Where information is stored and how it is protected",
+          "paragraphs": [
+            "Your records are first saved in a database on your own device. If you sign in with Google, they are also synced to Google Cloud Firestore, and Marketplace photos are stored in Firebase Storage. Access to cloud data is controlled by security rules that limit each user to their own farm data and limit Marketplace and Contact data as described in this policy. Access to farm modules inside the app is further limited by roles and permissions that the farm owner sets.",
+            "We use the protections provided by Google's Firebase services, including encryption of data in transit between the app and those services. We have not obtained any independent security certification. No system is perfectly secure, and you should use a strong password and keep your device locked."
+          ]
+        },
+        {
+          "heading": "Access permissions",
+          "paragraphs": [
+            "Farm owners decide which team members can open which modules. Cloud access is tied to the signed-in user. Marketplace data is visible to other users as described above. Moderators designated by the ShambaHub team can review reported listings."
+          ]
+        },
+        {
+          "heading": "External service providers",
+          "paragraphs": [
+            "ShambaHub relies on Google services: Firebase Authentication and Google Sign-In, Cloud Firestore, Firebase Storage, Firebase App Check and Firebase AI. These providers process data on our behalf under their own terms and privacy policies. We do not sell your information and we do not show advertising."
+          ]
+        },
+        {
+          "heading": "AI processing and data handling",
+          "paragraphs": [
+            "When you use the farm assistant or forecast features, your question and relevant figures from your records (for example production, sales and feed figures) are sent to Google's Gemini models through Firebase AI to generate a reply. Do not enter information into the assistant that you do not want processed this way. AI replies are informational and can be wrong."
+          ]
+        },
+        {
+          "heading": "Data retention",
+          "paragraphs": [
+            "Records stay on your device until you delete them or remove the app's data, or uninstall the app. Records synced to the cloud stay there until deleted by you or removed at your request. Marketplace photos are deleted when you remove them from a listing or delete the listing. Contact messages are kept for as long as needed to answer them and to keep a record of support. We have not set automatic deletion periods for other cloud data."
+          ]
+        },
+        {
+          "heading": "Your rights",
+          "paragraphs": [
+            "Depending on where you live, you may have the right to access, correct or delete your personal information, to object to or restrict certain uses, and to complain to a data-protection authority. You can view and edit most of your records in the app. For anything else, contact us using the details below."
+          ]
+        },
+        {
+          "heading": "Account deletion and data requests",
+          "paragraphs": [
+            "The app does not yet include a button to delete your whole account. To have your cloud data deleted or to request a copy of your information, contact us using the details below, from the email address you registered with. Data held only on your device can be removed by clearing the app's storage or uninstalling it."
+          ]
+        },
+        {
+          "heading": "Children",
+          "paragraphs": [
+            "ShambaHub is a business tool for farm operators and is not directed at children."
+          ]
+        },
+        {
+          "heading": "Changes to this policy",
+          "paragraphs": [
+            "We will update this page when our practices change and revise the date shown at the top."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "paragraphs": [
+            "Privacy questions and requests can be sent using the contact details on the Contact page."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "summary": "The rules for using ShambaHub.",
+      "sections": [
+        {
+          "heading": "Acceptance of terms",
+          "paragraphs": [
+            "By creating an account or using ShambaHub you agree to these terms. If you do not agree, do not use the service."
+          ]
+        },
+        {
+          "heading": "Account registration",
+          "paragraphs": [
+            "You must give accurate information and keep your sign-in details secure. You are responsible for activity under your account, including that of team members you give access to."
+          ]
+        },
+        {
+          "heading": "User responsibilities",
+          "paragraphs": [],
+          "bullets": [
+            "Keep your records accurate. Reports and forecasts are only as good as the information entered.",
+            "Decide who on your farm may see and change which information, using roles and permissions.",
+            "Follow the laws that apply to your farm and to what you buy and sell."
+          ]
+        },
+        {
+          "heading": "Acceptable use",
+          "paragraphs": [],
+          "bullets": [
+            "Do not break the law, infringe others' rights or misuse the service.",
+            "Do not upload harmful, deceptive or unlawful content.",
+            "Do not try to access other users' data, disrupt the service, or bypass its security or usage limits.",
+            "Do not send spam through the Contact form or the Marketplace."
+          ]
+        },
+        {
+          "heading": "Data ownership and responsibilities",
+          "paragraphs": [
+            "You keep ownership of the records and files you enter. You give ShambaHub permission to store and process them to provide the service, as described in the Privacy Policy. You are responsible for having the right to enter and share any information you add."
+          ]
+        },
+        {
+          "heading": "Marketplace responsibilities",
+          "paragraphs": [
+            "The Marketplace connects farms. ShambaHub is not a party to any sale and does not inspect, guarantee or deliver goods, and does not process or hold payments. Buyers and sellers agree price, payment and delivery between themselves, and are responsible for the accuracy of their listings, for lawful sale of animals and produce, and for meeting any health, licensing and tax requirements. Listings can be reported and may be removed or restricted by moderators."
+          ]
+        },
+        {
+          "heading": "AI-generated recommendations",
+          "paragraphs": [
+            "AI answers, forecasts and recommendations are informational and may be incomplete or wrong. They do not replace qualified veterinary, agronomic, financial, legal or other professional advice. Make important decisions with a suitably qualified professional."
+          ]
+        },
+        {
+          "heading": "Platform availability",
+          "paragraphs": [
+            "We aim to keep the service available but do not promise it will be uninterrupted or error-free. Features may change. Records are saved on your device first, so you can usually keep working offline, but cloud features need a connection."
+          ]
+        },
+        {
+          "heading": "Third-party integrations",
+          "paragraphs": [
+            "ShambaHub uses third-party services such as Google Firebase, and can hand off messages to apps on your phone such as SMS, email and WhatsApp. Those services have their own terms, and we are not responsible for them."
+          ]
+        },
+        {
+          "heading": "Suspension and termination",
+          "paragraphs": [
+            "We may suspend or end access for breach of these terms, misuse or legal reasons. You may stop using ShambaHub at any time and can ask us to delete your cloud data as described in the Privacy Policy."
+          ]
+        },
+        {
+          "heading": "Limitation of liability",
+          "paragraphs": [
+            "To the fullest extent the law allows, ShambaHub is provided as is and we are not liable for indirect or consequential loss, lost profits or losses arising from decisions you make using the service, including those based on AI recommendations, or from transactions between users. Nothing in these terms limits liability that cannot be limited by law."
+          ]
+        },
+        {
+          "heading": "Updates to the terms",
+          "paragraphs": [
+            "We may update these terms. When we do we will change the date shown, and continued use after the update means you accept the new terms."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "paragraphs": [
+            "Questions about these terms can be sent using the contact details on the Contact page."
+          ]
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookie Policy",
+      "summary": "How the ShambaHub website uses cookies and similar technologies.",
+      "sections": [
+        {
+          "heading": "What this covers",
+          "paragraphs": [
+            "This policy covers the ShambaHub website. The ShambaHub Android app does not use browser cookies."
+          ]
+        },
+        {
+          "heading": "Our current use",
+          "paragraphs": [
+            "The ShambaHub website does not set cookies of its own and does not use analytics, advertising or other optional tracking technologies. Because no optional technologies are used, the website does not show a cookie-consent banner."
+          ]
+        },
+        {
+          "heading": "Essential storage",
+          "paragraphs": [],
+          "bullets": [
+            "Contact form protection: when you send a message the site may keep a short-lived anonymous sign-in with Google Firebase and a timestamp in your browser's local storage, so the form can limit how often messages are sent. These are strictly necessary to protect the form and are not used for tracking.",
+            "Authentication and session: the website does not sign you in. Sign-in happens in the app."
+          ]
+        },
+        {
+          "heading": "User preferences",
+          "paragraphs": [
+            "The website does not store preference cookies. Menu and page state are not saved between visits."
+          ]
+        },
+        {
+          "heading": "Analytics",
+          "paragraphs": [
+            "No analytics are enabled. If we add analytics or any other optional technology in future, we will ask for your consent before it runs and update this policy."
+          ]
+        },
+        {
+          "heading": "Managing cookies and storage",
+          "paragraphs": [
+            "You can clear or block cookies and site storage in your browser settings. Blocking essential storage may stop the Contact form from working."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "paragraphs": [
+            "Questions about this policy can be sent using the contact details on the Contact page."
+          ]
+        }
+      ]
+    }
+  }
+}

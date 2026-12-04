@@ -121,6 +121,8 @@ class Module1EnterpriseTest {
     @Test
     fun `farmer can switch enterprises on dashboard and create enterprise`() {
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("public_sign_in").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("demo_farmer_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 8000) {
             runCatching {

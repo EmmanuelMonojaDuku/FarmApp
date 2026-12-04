@@ -168,6 +168,8 @@ class Module4OperationsTest {
     @Test
     fun `farmer can manage feed supplies, log health event, toggle task, and add CRM contact in Operations Hub`() {
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("public_sign_in").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("demo_farmer_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 8000) {
             runCatching {

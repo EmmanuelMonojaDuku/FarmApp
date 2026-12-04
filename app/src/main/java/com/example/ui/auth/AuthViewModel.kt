@@ -35,6 +35,11 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    /** Used by the public site: "Sign In" opens the login tab and "Get Started" the registration tab. */
+    fun setLoginMode(login: Boolean) {
+        _uiState.value = _uiState.value.copy(isLoginMode = login, errorMessage = null)
+    }
+
     fun toggleMode() {
         _uiState.value = _uiState.value.copy(
             isLoginMode = !_uiState.value.isLoginMode,

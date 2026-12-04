@@ -13,6 +13,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,6 +29,9 @@ import com.example.ui.AppRouteState
 import com.example.ui.MainAppScaffold
 import com.example.ui.MainAppViewModel
 import com.example.ui.auth.AuthScreen
+import com.example.ui.publicsite.PublicSiteScreen
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.ui.auth.AuthViewModel
 import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.onboarding.OnboardingViewModel
@@ -88,10 +93,21 @@ fun ShambaHubApp(viewModel: MainAppViewModel) {
     ) { route ->
         when (route) {
             is AppRouteState.Unauthenticated -> {
-                AuthScreen(
-                    viewModel = authViewModel,
-                    onAuthSuccess = { /* StateFlow triggers navigation automatically */ }
-                )
+                // Visitors see the public site first and hand over to the existing AuthScreen. Signed-in users never reach
+                // this branch: the route state sends them straight to onboarding or their dashboard.
+                var showAuth by rememberSaveable { mutableStateOf(false) }
+                if (showAuth) {
+                    BackHandler { showAuth = false }
+                    AuthScreen(
+                        viewModel = authViewModel,
+                        onAuthSuccess = { /* StateFlow triggers navigation automatically */ }
+                    )
+                } else {
+                    PublicSiteScreen(
+                        onSignIn = { authViewModel.setLoginMode(true); showAuth = true },
+                        onCreateAccount = { authViewModel.setLoginMode(false); showAuth = true }
+                    )
+                }
             }
             is AppRouteState.LoadingFarms -> {
                 Box(

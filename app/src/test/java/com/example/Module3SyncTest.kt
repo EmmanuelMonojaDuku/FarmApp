@@ -183,6 +183,8 @@ class Module3SyncTest {
     @Test
     fun `user can open sync queue modal from top bar, queue local snapshot, and view cloud settings`() {
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("public_sign_in").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("demo_farmer_button").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 8000) {
             runCatching {

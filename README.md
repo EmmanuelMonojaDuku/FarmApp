@@ -20,7 +20,7 @@ If `repo.maven.apache.org` rate-limits you (HTTP 429), use Google's mirror of Ma
 - `app/google-services.json` from your Firebase console (Project settings → Your apps → `com.example.shambahub`).
   Needed for Google sign-in (`default_web_client_id`), Firestore sync and Firebase AI. Add your debug and
   release SHA-1 fingerprints in the console first.
-- `.env` (copy `.env.example`) for API keys read by the secrets plugin.
+- `.env` (copy `.env.example`) for API keys read by the secrets plugin. (Website settings live in `web.env.example`, not here.)
 - `local.properties` with `sdk.dir=/path/to/Android/sdk`.
 
 ## Modules
@@ -85,3 +85,39 @@ Indexes take a few minutes to build; Browse shows a retry message until they are
   `MKT-<orderId>`) and the buyer records an expense ("Marketplace purchase", `MKTB-<orderId>`), so both flow into
   Finance and Reports.
 - **Test the rules** against the Firestore and Storage emulators (needs Java): `npm install && npm run test:rules`.
+
+## Public website and in-app public pages
+
+Visitors who are not signed in see a public site first, both on the web and inside the Android app: Home, About Us,
+Features, How It Works, Contact Us, Privacy Policy, Terms of Service, Cookie Policy and Help Centre. **Sign In** and
+**Get Started** open the existing authentication screen; signed-in users go straight to their dashboard.
+
+All copy and settings are in **`content/site.json`** (routes in `content/routes.json`). The website imports it and
+the Android app bundles it as assets, so the two cannot disagree. Edit it, then rebuild.
+
+**Fill in your real details** in `content/site.json` → `config` (blank values are hidden or shown as "To be confirmed";
+nothing is invented): `supportEmail`, `privacyEmail`, `phone`, `location`, `operatorName`, `appLinks.android`
+(Play Store link), `social.*`, `siteUrl` (enables canonical URLs and `sitemap.xml`), and `legalUpdated`.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # content and contact helpers
+npm run build      # production build + per-route prerender into dist/
+```
+
+Copy `web.env.example` to `.env.local` and fill the Firebase web-app values (Firebase console, Project settings,
+Your apps, Web app). Without them the Contact form falls back to opening the visitor's email app.
+
+**Deploy**: `npm run build && firebase deploy --only hosting,firestore:rules`.
+
+**Contact form**: messages go to the write-only Firestore collection `contactMessages` (read them in the Firebase
+console). Abuse protection is a hidden honeypot, a minimum fill time and a 60 s cooldown on the device, plus
+Firestore rules that allow one message per visitor per 60 s, cap field sizes, and forbid client reads. App Check
+is not enforced for the web form; add reCAPTCHA/App Check if spam appears (that adds a tracking cookie, so update
+the Cookie Policy and add a consent banner at the same time). The website sets no cookies and uses no analytics.
+
+**Be aware**: the website is informational. There is no web dashboard or web sign-in; `/login`, `/register`,
+`/forgot-password` and `/verify-email` explain how to use the app. Email verification and password reset are not
+email-based in the app today, and the legal pages describe current behaviour only. Have a qualified lawyer review
+the Privacy Policy, Terms and Cookie Policy before launch.

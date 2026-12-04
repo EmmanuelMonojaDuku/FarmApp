@@ -1572,6 +1572,46 @@
         }
       },
       "description": "Moderator allow-list. Created only from the Firebase console or Admin SDK."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "timestamp"
+          }
+        }
+      },
+      "description": "Public Contact form submissions (website and app). Create-only from clients; read them in the Firebase console."
+    },
+    "/contactLimits/{uid}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lastAt": {
+            "type": "timestamp"
+          }
+        }
+      },
+      "description": "Per-visitor rate-limit stamp written in the same batch as each contact message (at most one per 60 seconds)."
     }
   }
 }
