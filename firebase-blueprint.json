@@ -1612,6 +1612,134 @@
         }
       },
       "description": "Per-visitor rate-limit stamp written in the same batch as each contact message (at most one per 60 seconds)."
+    },
+    "/sharedFarms/{farmId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ownerUid": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "timestamp"
+          },
+          "updatedAt": {
+            "type": "timestamp"
+          }
+        }
+      },
+      "description": "A farm shared by several people. Readable only by members; only the owner renames it; never deletable by clients."
+    },
+    "/sharedFarms/{farmId}/members/{uid}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string"
+          },
+          "addedBy": {
+            "type": "string"
+          },
+          "canManagePoultry": {
+            "type": "boolean"
+          },
+          "canRecordFeed": {
+            "type": "boolean"
+          },
+          "canRecordHealth": {
+            "type": "boolean"
+          },
+          "canRecordMortality": {
+            "type": "boolean"
+          },
+          "canRecordEggs": {
+            "type": "boolean"
+          },
+          "canViewFinance": {
+            "type": "boolean"
+          },
+          "canManageSettings": {
+            "type": "boolean"
+          }
+        }
+      },
+      "description": "Role and permission switches of one member. Created by the owner with the farm, or by the invitee when accepting an invitation (copying exactly what was granted). Only the owner changes them."
+    },
+    "/sharedFarms/{farmId}/invites/{email}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string"
+          },
+          "invitedBy": {
+            "type": "string"
+          },
+          "canManagePoultry": {
+            "type": "boolean"
+          },
+          "canRecordFeed": {
+            "type": "boolean"
+          },
+          "canRecordHealth": {
+            "type": "boolean"
+          },
+          "canRecordMortality": {
+            "type": "boolean"
+          },
+          "canRecordEggs": {
+            "type": "boolean"
+          },
+          "canViewFinance": {
+            "type": "boolean"
+          },
+          "canManageSettings": {
+            "type": "boolean"
+          }
+        }
+      },
+      "description": "Owner invitation keyed by lower-case email. Consumed (deleted) by the invitee in the batch that creates their membership."
+    },
+    "/sharedFarms/{farmId}/auditLog/{entryId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "actorUid": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "timestamp"
+          }
+        }
+      },
+      "description": "Append-only, server-timestamped, attributed to the signed-in uid. Read by the owner and members with canManageSettings; never updated or deleted."
     }
   }
 }

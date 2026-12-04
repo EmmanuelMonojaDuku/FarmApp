@@ -133,3 +133,14 @@ the Privacy Policy, Terms and Cookie Policy before launch.
 - **Farm roles**: Farm Manager, Supervisor, Farm Worker, Accountant, Veterinary Professional, Agronomist, Viewer
   (`security/FarmRole.kt`) are presets of the per-member switches; owners can fine-tune each switch.
 - Details and open items: `docs/IMPLEMENTATION_ASSESSMENT.md`.
+
+## Shared farms (preview)
+
+`sharedFarms/{farmId}` lets several signed-in (Google) people belong to one farm, each with a role. The Firestore rules,
+not the app, decide access: members read the farm and team; only the owner renames, invites, changes roles or removes
+people; invitations are keyed by lower-case email and can only be accepted by that verified email, receiving exactly the
+role granted; the owner can never be removed; the audit log (`auditLog`) is append-only with server timestamps.
+In the app: Settings, Team & sharing. **Farm records are not shared yet**; they still sync per account. That is the next step.
+
+Deploy with `firebase deploy --only firestore:rules,firestore:indexes` (two collection-group index overrides were added; they can take a few minutes to build).
+Test with `npm run test:rules`. `SharedFarmContractTest` fails if the app's documents drift from the rules.

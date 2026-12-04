@@ -672,9 +672,10 @@ FinanceScreen(
                     )
                 )
 
-                MainTab.SETTINGS -> SubNav(if (isOwnerLike) listOf("Settings", "Roles & permissions", "Audit history") else listOf("Settings")) { _, label ->
+                MainTab.SETTINGS -> SubNav(if (isOwnerLike) listOf("Settings", "Team & sharing", "Roles & permissions", "Audit history") else listOf("Settings")) { _, label ->
                     when (label) {
                         "Roles & permissions" -> com.example.ui.settings.PermissionEditorScreen(farmMembers, isOwnerLike) { platformVm.updateMember(it, platformActor) }
+                        "Team & sharing" -> com.example.ui.team.TeamScreen(currentFarm, firebaseUser, isOwnerLike)
                         "Audit history" -> com.example.ui.settings.AuditHistoryScreen(auditHistory)
                         else -> SettingsScreen(
                     currentFarm = currentFarm,

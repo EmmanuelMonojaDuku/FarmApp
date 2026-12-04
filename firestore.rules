@@ -274,6 +274,151 @@ service cloud.firestore {
              data.clientUpdatedAt is int && data.clientUpdatedAt >= 0;
     }
 
+    // ------------------------------------------------------------------------------------------------------------
+    // Shared farms: one farm, several people, each with a role. Membership documents are the source of truth for who
+    // may do what; nothing here trusts the client's idea of its own role.
+    //   sharedFarms/{farmId}                  name, ownerUid, currency
+    //   sharedFarms/{farmId}/members/{uid}    role label + permission switches (the owner has a member doc too)
+    //   sharedFarms/{farmId}/invites/{email}  owner invites by (lower-case) email; the invitee accepts by creating
+    //                                         their own member doc and deleting the invite in one batch
+    //   sharedFarms/{farmId}/auditLog/{id}    append-only, server-timestamped, attributed to the signed-in uid
+    // ------------------------------------------------------------------------------------------------------------
+    function sfFarmPath(fid) { return /databases/$(database)/documents/sharedFarms/$(fid); }
+    function sfMemberPath(fid, uid) { return /databases/$(database)/documents/sharedFarms/$(fid)/members/$(uid); }
+    function sfSignedInReal() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    function sfIsOwner(fid) {
+      return sfSignedInReal() && exists(sfFarmPath(fid)) && get(sfFarmPath(fid)).data.ownerUid == request.auth.uid;
+    }
+    function sfIsMember(fid) {
+      return sfSignedInReal() && exists(sfMemberPath(fid, request.auth.uid));
+    }
+    function sfFlag(fid, flag) {
+      return sfIsOwner(fid) ||
+             (sfIsMember(fid) && get(sfMemberPath(fid, request.auth.uid)).data[flag] == true);
+    }
+    function sfVerifiedEmail() {
+      return sfSignedInReal() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+    function sfMyEmail() { return request.auth.token.email.lower(); }
+    function sfFlagKeys() {
+      return ['canManagePoultry', 'canRecordFeed', 'canRecordHealth', 'canRecordMortality', 'canRecordEggs', 'canViewFinance', 'canManageSettings'];
+    }
+    function sfFlagsValid(d) {
+      return d.canManagePoultry is bool && d.canRecordFeed is bool && d.canRecordHealth is bool &&
+             d.canRecordMortality is bool && d.canRecordEggs is bool && d.canViewFinance is bool && d.canManageSettings is bool;
+    }
+    function sfSameFlags(a, b) {
+      return a.canManagePoultry == b.canManagePoultry && a.canRecordFeed == b.canRecordFeed &&
+             a.canRecordHealth == b.canRecordHealth && a.canRecordMortality == b.canRecordMortality &&
+             a.canRecordEggs == b.canRecordEggs && a.canViewFinance == b.canViewFinance &&
+             a.canManageSettings == b.canManageSettings;
+    }
+    function sfAssignableRole(r) {
+      return r in ['Farm Manager', 'Supervisor', 'Farm Worker', 'Accountant', 'Veterinary Professional', 'Agronomist', 'Viewer'];
+    }
+
+    // Collection-group reads let a signed-in person find their own memberships and invitations across farms.
+    match /{path=**}/members/{memberId} {
+      allow read: if sfSignedInReal() && resource.data.uid == request.auth.uid;
+    }
+    match /{path=**}/invites/{inviteId} {
+      allow read: if sfVerifiedEmail() && resource.data.email == sfMyEmail();
+    }
+
+    match /sharedFarms/{farmId} {
+      allow get: if isValidId(farmId) && sfIsMember(farmId);
+      allow list: if false;
+      allow create: if sfSignedInReal() && isValidId(farmId) &&
+                       incoming().keys().hasOnly(['name', 'ownerUid', 'currency', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['name', 'ownerUid', 'currency', 'createdAt', 'updatedAt']) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       isBoundedString(incoming().name, 1, 100) &&
+                       isBoundedString(incoming().currency, 3, 3) &&
+                       incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(farmId) && sfIsOwner(farmId) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'currency', 'updatedAt']) &&
+                       isBoundedString(incoming().name, 1, 100) &&
+                       isBoundedString(incoming().currency, 3, 3) &&
+                       incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if isValidId(farmId) && sfIsMember(farmId);
+        allow list: if isValidId(farmId) && sfIsMember(farmId);
+
+        // The owner's own membership, written in the same batch as the farm.
+        allow create: if sfSignedInReal() && memberUid == request.auth.uid && isValidId(farmId) &&
+                         getAfter(sfFarmPath(farmId)).data.ownerUid == request.auth.uid &&
+                         incoming().keys().hasOnly(['uid', 'email', 'name', 'roleLabel', 'addedBy', 'createdAt', 'updatedAt'].concat(sfFlagKeys())) &&
+                         incoming().keys().hasAll(['uid', 'email', 'name', 'roleLabel', 'addedBy', 'createdAt', 'updatedAt'].concat(sfFlagKeys())) &&
+                         incoming().uid == request.auth.uid && incoming().roleLabel == 'Owner' &&
+                         incoming().addedBy == request.auth.uid &&
+                         sfFlagsValid(incoming()) && incoming().canManagePoultry && incoming().canRecordFeed &&
+                         incoming().canRecordHealth && incoming().canRecordMortality && incoming().canRecordEggs &&
+                         incoming().canViewFinance && incoming().canManageSettings &&
+                         isBoundedString(incoming().email, 0, 200) && isBoundedString(incoming().name, 0, 100) &&
+                         incoming().createdAt == request.time && incoming().updatedAt == request.time;
+
+        // Accepting an invitation: only for the invited, verified email, copying exactly what the owner granted.
+        allow create: if sfVerifiedEmail() && memberUid == request.auth.uid && isValidId(farmId) &&
+                         exists(/databases/$(database)/documents/sharedFarms/$(farmId)/invites/$(sfMyEmail())) &&
+                         incoming().keys().hasOnly(['uid', 'email', 'name', 'roleLabel', 'addedBy', 'createdAt', 'updatedAt'].concat(sfFlagKeys())) &&
+                         incoming().keys().hasAll(['uid', 'email', 'name', 'roleLabel', 'addedBy', 'createdAt', 'updatedAt'].concat(sfFlagKeys())) &&
+                         incoming().uid == request.auth.uid && incoming().email == sfMyEmail() &&
+                         isBoundedString(incoming().name, 0, 100) &&
+                         incoming().roleLabel == get(/databases/$(database)/documents/sharedFarms/$(farmId)/invites/$(sfMyEmail())).data.roleLabel &&
+                         incoming().addedBy == get(/databases/$(database)/documents/sharedFarms/$(farmId)/invites/$(sfMyEmail())).data.invitedBy &&
+                         sfFlagsValid(incoming()) &&
+                         sfSameFlags(incoming(), get(/databases/$(database)/documents/sharedFarms/$(farmId)/invites/$(sfMyEmail())).data) &&
+                         incoming().createdAt == request.time && incoming().updatedAt == request.time;
+
+        // The owner adjusts a member's role and switches; the owner's own record never changes.
+        allow update: if isValidId(farmId) && sfIsOwner(farmId) && memberUid != request.auth.uid &&
+                         existing().roleLabel != 'Owner' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['roleLabel', 'updatedAt'].concat(sfFlagKeys())) &&
+                         sfAssignableRole(incoming().roleLabel) && sfFlagsValid(incoming()) &&
+                         incoming().updatedAt == request.time;
+
+        // The owner removes someone, or a non-owner leaves. The owner can never be removed.
+        allow delete: if isValidId(farmId) && existing().roleLabel != 'Owner' &&
+                         (sfIsOwner(farmId) || (sfSignedInReal() && memberUid == request.auth.uid));
+      }
+
+      match /invites/{inviteId} {
+        allow get: if isValidId(farmId) && (sfIsOwner(farmId) || (sfVerifiedEmail() && inviteId == sfMyEmail()));
+        allow list: if isValidId(farmId) && sfIsOwner(farmId);
+        allow create, update: if isValidId(farmId) && sfIsOwner(farmId) &&
+                         incoming().keys().hasOnly(['email', 'roleLabel', 'invitedBy', 'createdAt'].concat(sfFlagKeys())) &&
+                         incoming().keys().hasAll(['email', 'roleLabel', 'invitedBy', 'createdAt'].concat(sfFlagKeys())) &&
+                         isBoundedString(incoming().email, 5, 200) && incoming().email == inviteId &&
+                         incoming().email == incoming().email.lower() && incoming().email.matches('^[^\\s@/]+@[^\\s@/]+\\.[^\\s@/]{2,}$') &&
+                         incoming().invitedBy == request.auth.uid &&
+                         sfAssignableRole(incoming().roleLabel) && sfFlagsValid(incoming()) &&
+                         incoming().createdAt == request.time;
+        // The owner withdraws it, or the invitee consumes it in the same batch that creates their membership.
+        allow delete: if isValidId(farmId) &&
+                         (sfIsOwner(farmId) ||
+                          (sfVerifiedEmail() && inviteId == sfMyEmail() && existsAfter(sfMemberPath(farmId, request.auth.uid))));
+      }
+
+      match /auditLog/{entryId} {
+        allow create: if isValidId(farmId) && isValidId(entryId) && sfIsMember(farmId) &&
+                         incoming().keys().hasOnly(['actorUid', 'actorName', 'action', 'details', 'createdAt']) &&
+                         incoming().keys().hasAll(['actorUid', 'action', 'createdAt']) &&
+                         incoming().actorUid == request.auth.uid &&
+                         isBoundedString(incoming().action, 1, 60) &&
+                         isOptionalBoundedString(incoming(), 'actorName', 100) &&
+                         isOptionalBoundedString(incoming(), 'details', 500) &&
+                         incoming().createdAt == request.time;
+        allow get, list: if isValidId(farmId) && sfFlag(farmId, 'canManageSettings');
+        allow update, delete: if false;
+      }
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if isOwner(userId);

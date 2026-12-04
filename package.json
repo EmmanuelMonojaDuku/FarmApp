@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-shamba \"node --test --test-concurrency=1 firestore.test.js firestore.market.test.js firestore.contact.test.js storage.test.js\"",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-shamba \"node --test --test-concurrency=1 firestore.test.js firestore.market.test.js firestore.contact.test.js firestore.sharedfarm.test.js storage.test.js\"",
     "test": "vitest run"
   },
   "dependencies": {

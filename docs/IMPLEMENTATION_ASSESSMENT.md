@@ -110,4 +110,5 @@ provider and key), payments/billing (needs provider account), IoT (no fabricated
 | 1 Audit | Done (this document) |
 | 1b Hardening (step 1) | **Done**: PBKDF2 per-user-salt passwords with silent upgrade of old hashes; destructive migration removed (only v1 may be wiped) + schema export + migration-coverage tests; roles Accountant / Veterinary Professional / Agronomist / Viewer added to the existing permission switches. **Not done**: tamper-proof audit log, view/edit split per module, shared multi-user farm model, rules role matrix (blocked on that model). |
 | 21 Public website and legal | Done (see README) |
+| 2a Shared farm foundation | **Done**: `sharedFarms` (farm, members, invites, append-only audit log) with rules, 13 emulator tests, app repository + "Team & sharing" screen (Settings). **Not done**: moving farm records (animals, crops, finance...) into the shared farm so members actually see data; offline queueing of membership changes; push notification of invites; subscription member limits. |
 | All others | Not started; see section 6 |
