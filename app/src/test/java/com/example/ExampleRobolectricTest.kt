@@ -52,18 +52,17 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `demo worker restricts finance access by default`() {
+  fun `demo worker does not see finance module by default`() {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("demo_worker_button").performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = 8000) {
       runCatching {
-        composeTestRule.onNodeWithTag("nav_tab_finance").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("bottom_nav_bar").assertIsDisplayed()
         true
       }.getOrDefault(false)
     }
-    composeTestRule.onNodeWithTag("nav_tab_finance").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Finance Access Restricted").assertIsDisplayed()
+    // Role-based navigation: workers without finance permission never get the Finance entry point.
+    composeTestRule.onNodeWithTag("nav_tab_finance").assertDoesNotExist()
   }
 
   @Test

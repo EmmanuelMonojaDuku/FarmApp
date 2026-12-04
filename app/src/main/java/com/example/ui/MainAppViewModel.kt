@@ -9,6 +9,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cloud.FirestoreSyncRepository
 import com.example.cloud.authStateFlow
+import com.example.cloud.googleUserFlow
+import kotlinx.coroutines.tasks.await
 import com.example.cloud.signOutGoogleCloud
 import com.example.data.database.ShambaHubDatabase
 import com.example.data.database.populateInitialData
@@ -236,11 +238,24 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     val allPlatformCrops: StateFlow<List<CropCycleEntity>> = enterpriseRepository.getAllCrops()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _currentTab = MutableStateFlow(MainTab.DASHBOARD)
+    private val _currentTab = MutableStateFlow(MainTab.OVERVIEW)
     val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
 
-    val firebaseUser: StateFlow<FirebaseUser?> = Firebase.auth.authStateFlow()
+    /** The Google-signed-in cloud account. Anonymous marketplace guests are deliberately excluded. */
+    val firebaseUser: StateFlow<FirebaseUser?> = Firebase.auth.googleUserFlow()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Firebase.auth.currentUser?.takeUnless { it.isAnonymous })
+
+    /** Any Firebase session, including an anonymous guest; used only by the Marketplace. */
+    val marketUser: StateFlow<FirebaseUser?> = Firebase.auth.authStateFlow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, Firebase.auth.currentUser)
+
+    /** Browse the Marketplace without a Google account (read-only; trading still needs Google sign-in). */
+    fun continueAsMarketGuest(onError: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { Firebase.auth.signInAnonymously().await() }
+                .onFailure { onError(it.localizedMessage ?: "Could not start a guest session") }
+        }
+    }
 
     val syncQueueItems: StateFlow<List<SyncQueueEntity>> = syncRepository.observeQueueItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -277,6 +292,11 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     var triggerAddBatchFromDashboard by mutableStateOf(false)
     var triggerMortalityFromDashboard by mutableStateOf(false)
 
+    fun markAllNotificationsRead() {
+        val farmId = activeFarm.value?.id ?: return
+        viewModelScope.launch(Dispatchers.IO) { database.notificationDao().markAllRead(farmId) }
+    }
+
     fun selectTab(tab: MainTab) {
         _currentTab.value = tab
     }
@@ -296,7 +316,7 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     fun finishOnboarding(farm: FarmEntity) {
         selectFarm(farm)
         _isCreatingNewFarm.value = false
-        _currentTab.value = MainTab.DASHBOARD
+        _currentTab.value = MainTab.OVERVIEW
     }
 
     fun selectFarm(farm: FarmEntity) {
@@ -550,7 +570,8 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
         amountMinor: Long,
         enterpriseId: String? = _selectedEnterpriseId.value,
         paymentMethod: String = "Cash",
-        counterpartyName: String = ""
+        counterpartyName: String = "",
+        referenceCode: String = ""
     ) {
         val farm = activeFarm.value ?: return
         viewModelScope.launch {
@@ -563,7 +584,8 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
                 enterpriseId = enterpriseId,
                 amountMinor = amountMinor,
                 paymentMethod = paymentMethod,
-                counterpartyName = counterpartyName
+                counterpartyName = counterpartyName,
+                referenceCode = referenceCode
             )
         }
     }
@@ -660,8 +682,8 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
     fun logout(credentialManager: CredentialManager? = null) {
         _isCreatingNewFarm.value = false
         _selectedEnterpriseId.value = null
-        _currentTab.value = MainTab.DASHBOARD
-        if (credentialManager != null && Firebase.auth.currentUser != null) {
+        _currentTab.value = MainTab.OVERVIEW
+        if (credentialManager != null && marketUser.value != null) {
             signOutGoogleCloud(credentialManager, viewModelScope) {
                 authRepository.logout()
             }

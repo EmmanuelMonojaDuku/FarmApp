@@ -1,5 +1,8 @@
 package com.example.ui.auth
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,21 +71,15 @@ fun AuthScreen(
         ) {
             Spacer(modifier = Modifier.height(20.dp))
 
-            Box(
+            Image(
+                painter = painterResource(id = com.example.R.drawable.shambahub_logo),
+                contentDescription = "ShambaHub Logo",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(132.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
-                    .border(2.dp, HarvestGold, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Agriculture,
-                    contentDescription = "ShambaHub Logo",
-                    tint = ShambaGreen800,
-                    modifier = Modifier.size(46.dp)
-                )
-            }
+                    .border(2.dp, HarvestGold, CircleShape)
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 

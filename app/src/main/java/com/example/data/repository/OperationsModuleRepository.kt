@@ -65,7 +65,7 @@ class OperationsModuleRepository(
             entityId = entity.id,
             farmId = farmId,
             title = "${recordType.displayName}: ${entity.conditionOrTreatment}",
-            updatedAt = now
+            clientUpdatedAt = now
         )
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -91,7 +91,7 @@ class OperationsModuleRepository(
             entityId = updated.id,
             farmId = updated.farmId,
             title = "${updated.recordType.displayName}: ${updated.conditionOrTreatment}",
-            updatedAt = updated.updatedAt
+            clientUpdatedAt = updated.updatedAt
         )
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -137,7 +137,7 @@ class OperationsModuleRepository(
             entityId = task.id,
             farmId = farmId,
             title = task.title,
-            updatedAt = now
+            clientUpdatedAt = now
         )
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -164,7 +164,7 @@ class OperationsModuleRepository(
             entityId = updated.id,
             farmId = updated.farmId,
             title = updated.title,
-            updatedAt = now
+            clientUpdatedAt = now
         )
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -232,7 +232,7 @@ class OperationsModuleRepository(
             entityId = saved.id,
             farmId = farmId,
             title = saved.name,
-            updatedAt = now
+            clientUpdatedAt = now
         )
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -255,7 +255,7 @@ class OperationsModuleRepository(
             entityId = updated.id,
             farmId = updated.farmId,
             title = updated.name,
-            updatedAt = now
+            clientUpdatedAt = now
         )
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -301,7 +301,7 @@ class OperationsModuleRepository(
             entityId = saved.id,
             farmId = farmId,
             title = "${saved.accountType.displayName}: ${saved.name}",
-            updatedAt = System.currentTimeMillis()
+            clientUpdatedAt = System.currentTimeMillis()
         )
         auditLogDao.insertLog(
             AuditLogEntity(

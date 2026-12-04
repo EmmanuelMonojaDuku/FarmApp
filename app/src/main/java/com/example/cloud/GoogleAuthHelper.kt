@@ -50,9 +50,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+
+/** Anonymous "guest" sessions exist only so the Marketplace can be browsed; they never count as a cloud account. */
+fun FirebaseAuth.googleUserFlow(): Flow<FirebaseUser?> = authStateFlow().map { it?.takeUnless { u -> u.isAnonymous } }
 
 fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -69,7 +73,8 @@ fun attemptAutoSignIn(
     onUnauthenticated: () -> Unit,
     scope: CoroutineScope
 ) {
-    val existing = Firebase.auth.currentUser
+    // A marketplace guest (anonymous) session is not a cloud-sync sign-in.
+    val existing = Firebase.auth.currentUser?.takeUnless { it.isAnonymous }
     if (existing != null) {
         onAuthSuccess(existing)
         return

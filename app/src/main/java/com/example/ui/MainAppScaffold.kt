@@ -28,6 +28,24 @@ import com.example.ui.finance.FinanceManagementViewModel
 import com.example.ui.finance.FinanceScreen
 import com.example.data.model.HealthRecordStatus
 import com.example.ui.navigation.MainTab
+import com.example.ui.modules.CropsScreen
+import com.example.ui.platform.AttendanceScreen
+import com.example.ui.platform.BreedingScreen
+import com.example.ui.platform.EquipmentScreen
+import com.example.ui.platform.LoansAssetsScreen
+import com.example.ui.platform.PlatformViewModel
+import com.example.ui.platform.SubNav
+import com.example.ui.modules.NotYetAvailableScreen
+import com.example.ui.modules.NotificationsScreen
+import com.example.ui.modules.PeopleScreen
+import com.example.ui.modules.PlanningScreen
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import com.example.ui.operations.OperationsModuleViewModel
 import com.example.ui.operations.OperationsScreen
 import com.example.ui.poultry.PoultryScreen
@@ -96,6 +114,38 @@ fun MainAppScaffold(
 
     val budgets by financeViewModel.budgets.collectAsStateWithLifecycle()
     val invoices by financeViewModel.invoices.collectAsStateWithLifecycle()
+    val platformVm: PlatformViewModel = viewModel(key = "platform_$userVmKey")
+    androidx.compose.runtime.LaunchedEffect(currentFarm?.id) { platformVm.setFarmId(currentFarm?.id) }
+    val attendance by platformVm.attendance.collectAsStateWithLifecycle()
+    val loans by platformVm.loans.collectAsStateWithLifecycle()
+    val assets by platformVm.assets.collectAsStateWithLifecycle()
+    val equipment by platformVm.equipment.collectAsStateWithLifecycle()
+    val maintenance by platformVm.maintenance.collectAsStateWithLifecycle()
+    val breeding by platformVm.breeding.collectAsStateWithLifecycle()
+    val auditHistory by platformVm.audit.collectAsStateWithLifecycle()
+    val notificationPrefs by platformVm.prefs.collectAsStateWithLifecycle()
+    val platformActor = currentUser?.fullName ?: "Farm Owner"
+
+    // Marketplace: shared across farms, so it is tied to the Google-signed-in Firebase user.
+    val marketVm: com.example.market.MarketplaceViewModel = viewModel(key = "market_$userVmKey")
+    val marketUser by viewModel.marketUser.collectAsStateWithLifecycle()
+    val marketIdentity = remember(marketUser?.uid, marketUser?.isAnonymous, currentUser, currentFarm) {
+        val mu = marketUser
+        val farm = currentFarm
+        if (mu == null || farm == null) null
+        else com.example.market.MarketIdentity(
+            uid = mu.uid,
+            displayName = currentUser?.fullName ?: mu.displayName ?: "ShambaHub Farmer",
+            farmId = farm.id, district = farm.district, location = farm.location, currency = farm.currency,
+            contact = currentUser?.phoneNumber.orEmpty(),
+            isGuest = mu.isAnonymous
+        )
+    }
+    val marketContext = androidx.compose.ui.platform.LocalContext.current
+    val marketRates = remember(marketContext) { com.example.market.PrefsRateStore(marketContext) }
+    androidx.compose.runtime.LaunchedEffect(marketIdentity) { marketVm.setIdentity(marketIdentity) }
+    val marketOrders by marketVm.orders.collectAsStateWithLifecycle()
+    val marketEnquiries by marketVm.enquiries.collectAsStateWithLifecycle()
     val healthRecords by opsModuleViewModel.healthRecords.collectAsStateWithLifecycle()
     val farmTasks by opsModuleViewModel.farmTasks.collectAsStateWithLifecycle()
     val supplyItems by opsModuleViewModel.supplyItems.collectAsStateWithLifecycle()
@@ -147,37 +197,83 @@ fun MainAppScaffold(
         )
     }
 
+    val canEditPlatform = currentUser?.role != UserRole.FARM_WORKER || (workerPermissions?.canManageSettings == true)
+    val isOwnerLike = currentUser?.role == UserRole.FARMER || currentUser?.role == UserRole.ADMIN
+
+    // Turn current records into notifications (deduplicated per condition per day), honouring preferences.
+    androidx.compose.runtime.LaunchedEffect(currentFarm?.id, farmTasks, supplyItems, feedItems, vaccinations, healthRecords, invoices, loans, equipment, breeding, notificationPrefs) {
+        val farmId = currentFarm?.id ?: return@LaunchedEffect
+        platformVm.postAlerts(
+            com.example.ui.notifications.AlertEngine.evaluate(
+                farmId, notificationPrefs, System.currentTimeMillis(),
+                farmTasks, supplyItems, feedItems, vaccinations, healthRecords, invoices, loans, equipment, breeding
+            )
+        )
+    }
+
+    // Marketplace orders and enquiries become in-app notifications (deduplicated by id).
+    androidx.compose.runtime.LaunchedEffect(marketIdentity, marketOrders, marketEnquiries) {
+        val me = marketIdentity ?: return@LaunchedEffect
+        platformVm.postAlerts(com.example.market.MarketAlerts.build(me.farmId, me.uid, marketOrders, marketEnquiries, System.currentTimeMillis()))
+    }
+
     var showNotificationsDialog by remember { mutableStateOf(false) }
     var showSyncQueueModal by remember { mutableStateOf(false) }
 
-    val visibleTabs = remember(currentUser?.role) {
-        when (currentUser?.role) {
-            UserRole.ADMIN -> listOf(
-                MainTab.DASHBOARD,
-                MainTab.POULTRY,
-                MainTab.FINANCE,
-                MainTab.ASSISTANT,
-                MainTab.ADMIN
-            )
-            else -> listOf(
-                MainTab.DASHBOARD,
-                MainTab.POULTRY,
-                MainTab.OPERATIONS,
-                MainTab.FINANCE,
-                MainTab.ASSISTANT
-            )
-        }
+    val allModules = remember(currentUser?.role, workerPermissions) {
+        com.example.ui.navigation.visibleModules(currentUser?.role, workerPermissions)
     }
+    // Bottom bar shows quick-access modules; the drawer lists all 12.
+    val quickTabs = remember(allModules) {
+        listOf(MainTab.OVERVIEW, MainTab.LIVESTOCK, MainTab.OPERATIONS, MainTab.FINANCE, MainTab.INTELLIGENCE, MainTab.ADMIN)
+            .filter { it in allModules }
+    }
+    val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val isWorker = currentUser?.role == UserRole.FARM_WORKER
     val canAccessPoultry = !isWorker || (workerPermissions?.canManagePoultry ?: true)
     val canAccessOperations = !isWorker || (workerPermissions?.canRecordFeed ?: true)
     val canAccessFinance = !isWorker || (workerPermissions?.canViewFinance ?: false)
 
-    BackHandler(enabled = currentTab != MainTab.DASHBOARD) {
-        viewModel.selectTab(MainTab.DASHBOARD)
+    BackHandler(enabled = currentTab != MainTab.OVERVIEW) {
+        viewModel.selectTab(MainTab.OVERVIEW)
     }
 
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            androidx.compose.material3.ModalDrawerSheet {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.shambahub_logo),
+                    contentDescription = "ShambaHub",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .size(96.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                )
+                androidx.compose.foundation.rememberScrollState().let { sc ->
+                    Column(Modifier.verticalScroll(sc)) {
+                        allModules.forEach { tab ->
+                            NavigationDrawerItem(
+                                icon = { Icon(moduleIcon(tab, currentTab == tab), contentDescription = null) },
+                                label = { Text(tab.title) },
+                                selected = currentTab == tab,
+                                onClick = {
+                                    viewModel.selectTab(tab)
+                                    drawerScope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier
+                                    .padding(NavigationDrawerItemDefaults.ItemPadding)
+                                    .testTag("drawer_${tab.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) {
     Scaffold(
         topBar = {
             ShambaTopAppBar(
@@ -193,7 +289,8 @@ fun MainAppScaffold(
                 onOpenNotifications = { showNotificationsDialog = true },
                 onOpenSettings = { viewModel.selectTab(MainTab.SETTINGS) },
                 onOpenEnterprises = { viewModel.selectTab(MainTab.ENTERPRISES) },
-                onOpenSyncQueue = { showSyncQueueModal = true }
+                onOpenSyncQueue = { showSyncQueueModal = true },
+                onOpenMenu = { drawerScope.launch { drawerState.open() } }
             )
         },
         bottomBar = {
@@ -204,18 +301,9 @@ fun MainAppScaffold(
                     .navigationBarsPadding()
                     .testTag("bottom_nav_bar")
             ) {
-                visibleTabs.forEach { tab ->
+                quickTabs.forEach { tab ->
                     val isSelected = currentTab == tab
-                    val icon: ImageVector = when (tab) {
-                        MainTab.DASHBOARD -> if (isSelected) Icons.Filled.Dashboard else Icons.Outlined.Dashboard
-                        MainTab.ENTERPRISES -> if (isSelected) Icons.Filled.Category else Icons.Outlined.Category
-                        MainTab.POULTRY -> if (isSelected) Icons.Filled.Pets else Icons.Outlined.Pets
-                        MainTab.OPERATIONS -> if (isSelected) Icons.Filled.Agriculture else Icons.Outlined.Agriculture
-                        MainTab.FINANCE -> if (isSelected) Icons.Filled.MonetizationOn else Icons.Outlined.MonetizationOn
-                        MainTab.ASSISTANT -> if (isSelected) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome
-                        MainTab.ADMIN -> if (isSelected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
-                        MainTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
-                    }
+                    val icon: ImageVector = moduleIcon(tab, isSelected)
 
                     NavigationBarItem(
                         selected = isSelected,
@@ -226,7 +314,7 @@ fun MainAppScaffold(
                             selectedIconColor = ShambaGreen800,
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer
                         ),
-                        modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
+                        modifier = Modifier.testTag("nav_tab_${legacyTag(tab)}")
                     )
                 }
             }
@@ -238,7 +326,7 @@ fun MainAppScaffold(
                 .padding(innerPadding)
         ) {
             when (currentTab) {
-                MainTab.DASHBOARD -> DashboardScreen(
+                MainTab.OVERVIEW -> DashboardScreen(
                     currentFarm = currentFarm,
                     currentUser = currentUser,
                     batches = batches,
@@ -247,18 +335,18 @@ fun MainAppScaffold(
                     totalMortality = totalMortality,
                     pendingVaccinesCount = vaccinations.count { !it.isCompleted },
                     todayEggsCount = eggCollections.sumOf { it.goodEggs },
-                    onNavigateToPoultry = { viewModel.selectTab(MainTab.POULTRY) },
+                    onNavigateToPoultry = { viewModel.selectTab(MainTab.LIVESTOCK) },
                     onNavigateToOperations = { viewModel.selectTab(MainTab.OPERATIONS) },
                     onNavigateToFinance = { viewModel.selectTab(MainTab.FINANCE) },
                     onOpenAddBatchDialog = {
                         viewModel.triggerAddBatchFromDashboard = true
-                        viewModel.selectTab(MainTab.POULTRY)
+                        viewModel.selectTab(MainTab.LIVESTOCK)
                     },
                     onOpenRecordMortalityDialog = {
                         viewModel.triggerMortalityFromDashboard = true
-                        viewModel.selectTab(MainTab.POULTRY)
+                        viewModel.selectTab(MainTab.LIVESTOCK)
                     },
-                    onNavigateToAssistant = { viewModel.selectTab(MainTab.ASSISTANT) },
+                    onNavigateToAssistant = { viewModel.selectTab(MainTab.INTELLIGENCE) },
                     enterprises = enterprises,
                     selectedEnterprise = selectedEnterprise,
                     livestockGroups = livestockGroups,
@@ -283,7 +371,7 @@ fun MainAppScaffold(
                     onSelectEnterprise = { id -> viewModel.selectEnterprise(id) },
                     onOpenEnterpriseDashboard = { id ->
                         viewModel.selectEnterprise(id)
-                        viewModel.selectTab(MainTab.DASHBOARD)
+                        viewModel.selectTab(MainTab.OVERVIEW)
                     },
                     onCreateEnterprise = { name, cat, desc, loc, mgr ->
                         viewModel.createEnterprise(name, cat, desc, loc, mgr)
@@ -313,7 +401,7 @@ fun MainAppScaffold(
                     }
                 )
 
-                MainTab.POULTRY -> if (!canAccessPoultry) {
+                MainTab.LIVESTOCK -> if (!canAccessPoultry) {
                     Box(modifier = Modifier.padding(16.dp)) {
                         EmptyStateView(
                             title = "Poultry Access Restricted",
@@ -322,7 +410,9 @@ fun MainAppScaffold(
                         )
                     }
                 } else {
-                    PoultryScreen(
+                    SubNav(listOf("Poultry", "Breeding & births")) { _, label ->
+                        if (label == "Poultry") {
+PoultryScreen(
                         currentFarm = currentFarm,
                         batches = batches,
                         breeds = breeds,
@@ -341,6 +431,10 @@ fun MainAppScaffold(
                             viewModel.triggerMortalityFromDashboard = false
                         }
                     )
+                        } else {
+                            BreedingScreen(breeding, canEditPlatform, platformActor, platformVm)
+                        }
+                    }
                 }
 
                 MainTab.OPERATIONS -> if (!canAccessOperations) {
@@ -353,7 +447,9 @@ fun MainAppScaffold(
                     }
                 } else {
                     val opsActorName = currentUser?.fullName ?: "Farm Operator"
-                    OperationsScreen(
+                    SubNav(listOf("Operations", "Equipment")) { _, label ->
+                        if (label == "Operations") {
+OperationsScreen(
                         currentFarm = currentFarm,
                         feedItems = feedItems,
                         vaccinations = vaccinations,
@@ -421,6 +517,10 @@ fun MainAppScaffold(
                             opsModuleViewModel.deleteCustomerAccount(account, opsActorName)
                         }
                     )
+                        } else {
+                            EquipmentScreen(equipment, maintenance, currentFarm?.currency ?: "UGX", canEditPlatform, platformActor, platformVm)
+                        }
+                    }
                 }
 
                 MainTab.FINANCE -> if (!canAccessFinance) {
@@ -433,7 +533,9 @@ fun MainAppScaffold(
                     }
                 } else {
                     val actorName = currentUser?.fullName ?: "Farm Owner"
-                    FinanceScreen(
+                    SubNav(listOf("Finance", "Loans & assets")) { _, label ->
+                        if (label == "Finance") {
+FinanceScreen(
                         currentFarm = currentFarm,
                         enterprises = enterprises,
                         selectedEnterprise = selectedEnterprise,
@@ -479,9 +581,13 @@ fun MainAppScaffold(
                             financeViewModel.recordInvoicePayment(invoice, paymentMinor, method, actorName)
                         }
                     )
+                        } else {
+                            LoansAssetsScreen(loans, assets, currentFarm?.currency ?: "UGX", canEditPlatform, actorName, platformVm)
+                        }
+                    }
                 }
 
-                MainTab.ASSISTANT -> AssistantScreen(
+                MainTab.INTELLIGENCE -> AssistantScreen(
                     currentFarm = currentFarm,
                     farmContext = farmContext,
                     assistantViewModel = assistantViewModel
@@ -497,7 +603,80 @@ fun MainAppScaffold(
                     onToggleUserActive = { user -> viewModel.toggleUserActive(user) }
                 )
 
-                MainTab.SETTINGS -> SettingsScreen(
+                MainTab.CROPS -> CropsScreen(
+                    cropCycles = cropCycles,
+                    onManageCrops = { viewModel.selectTab(MainTab.ENTERPRISES) }
+                )
+
+                MainTab.PLANNING -> PlanningScreen(
+                    tasks = farmTasks,
+                    onToggleTask = { t -> opsModuleViewModel.toggleTaskCompleted(t, currentUser?.fullName ?: "Farm Team") }
+                )
+
+                MainTab.PEOPLE -> SubNav(listOf("Staff & contacts", "Attendance")) { _, label ->
+                    if (label == "Attendance") {
+                        AttendanceScreen(farmMembers, attendance, platformVm.today(), canEditPlatform, platformActor, platformVm)
+                    } else {
+                        PeopleScreen(
+                            members = farmMembers,
+                            accounts = customerAccounts,
+                            canSeeStaff = currentUser?.role != UserRole.FARM_WORKER
+                        )
+                    }
+                }
+
+                MainTab.NOTIFICATIONS -> SubNav(listOf("Inbox", "Preferences")) { _, label ->
+                    if (label == "Inbox") {
+                        NotificationsScreen(
+                            notifications = notifications,
+                            onMarkAllRead = { viewModel.markAllNotificationsRead() }
+                        )
+                    } else {
+                        com.example.ui.notifications.NotificationPreferencesScreen(
+                            farmId = currentFarm?.id ?: "",
+                            prefs = notificationPrefs,
+                            canEdit = isOwnerLike,
+                            onSave = { platformVm.savePrefs(it, platformActor) }
+                        )
+                    }
+                }
+
+                MainTab.MARKETPLACE -> com.example.market.MarketplaceScreen(
+                    vm = marketVm,
+                    identity = marketIdentity,
+                    recordedRefs = transactions.map { it.referenceCode }.filter { it.startsWith("MKT") }.toSet(),
+                    farmCurrency = currentFarm?.currency ?: "UGX",
+                    rateStore = marketRates,
+                    onRecordInFinance = { o, amountMinor, note, asSale ->
+                        val what = "${o.quantity} ${o.unit} ${o.listingTitle}"
+                        viewModel.recordTransaction(
+                            type = if (asSale) com.example.data.model.TransactionType.INCOME else com.example.data.model.TransactionType.EXPENSE,
+                            category = if (asSale) "Marketplace sale" else "Marketplace purchase",
+                            description = if (note.isBlank()) what else "$what ($note)",
+                            amountMinor = amountMinor,
+                            paymentMethod = o.paymentMethod.label,
+                            counterpartyName = if (asSale) o.buyerName else o.sellerName,
+                            referenceCode = if (asSale) com.example.market.saleReference(o.id) else com.example.market.purchaseReference(o.id)
+                        )
+                    },
+                    onContinueAsGuest = { viewModel.continueAsMarketGuest { marketVm.notify(it) } },
+                    onGoogleSignedIn = { fbUser -> viewModel.onGoogleCloudConnectedInSession(fbUser) }
+                )
+
+                MainTab.REPORTS -> com.example.ui.reports.ReportsScreen(
+                    com.example.ui.reports.ReportData(
+                        farm = currentFarm, enterprises = enterprises, transactions = scopedTransactions,
+                        invoices = invoices, accounts = customerAccounts, batches = batches, mortality = mortalityRecords,
+                        eggs = eggCollections, feed = feedItems, supplies = supplyItems, livestock = livestockGroups,
+                        crops = cropCycles, attendance = attendance, loans = loans, assets = assets, equipment = equipment
+                    )
+                )
+
+                MainTab.SETTINGS -> SubNav(if (isOwnerLike) listOf("Settings", "Roles & permissions", "Audit history") else listOf("Settings")) { _, label ->
+                    when (label) {
+                        "Roles & permissions" -> com.example.ui.settings.PermissionEditorScreen(farmMembers, isOwnerLike) { platformVm.updateMember(it, platformActor) }
+                        "Audit history" -> com.example.ui.settings.AuditHistoryScreen(auditHistory)
+                        else -> SettingsScreen(
                     currentFarm = currentFarm,
                     currentUser = currentUser,
                     farmMembers = farmMembers,
@@ -516,9 +695,13 @@ fun MainAppScaffold(
                     onTriggerSyncNow = { viewModel.triggerCloudSync() },
                     onLogoutWithCredentialManager = { cm -> viewModel.logout(cm) }
                 )
+                    }
+                }
             }
         }
     }
+
+    } // ModalNavigationDrawer
 
     if (showSyncQueueModal) {
         SyncQueueModal(
@@ -623,4 +806,29 @@ fun MainAppScaffold(
             }
         )
     }
+}
+
+private fun moduleIcon(tab: MainTab, selected: Boolean): ImageVector = when (tab) {
+    MainTab.OVERVIEW -> if (selected) Icons.Filled.Dashboard else Icons.Outlined.Dashboard
+    MainTab.CROPS -> if (selected) Icons.Filled.Grass else Icons.Outlined.Grass
+    MainTab.LIVESTOCK -> if (selected) Icons.Filled.Pets else Icons.Outlined.Pets
+    MainTab.OPERATIONS -> if (selected) Icons.Filled.Agriculture else Icons.Outlined.Agriculture
+    MainTab.FINANCE -> if (selected) Icons.Filled.MonetizationOn else Icons.Outlined.MonetizationOn
+    MainTab.PEOPLE -> if (selected) Icons.Filled.People else Icons.Outlined.People
+    MainTab.MARKETPLACE -> if (selected) Icons.Filled.Storefront else Icons.Outlined.Storefront
+    MainTab.PLANNING -> if (selected) Icons.Filled.EventNote else Icons.Outlined.EventNote
+    MainTab.INTELLIGENCE -> if (selected) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome
+    MainTab.REPORTS -> if (selected) Icons.Filled.BarChart else Icons.Outlined.BarChart
+    MainTab.NOTIFICATIONS -> if (selected) Icons.Filled.Notifications else Icons.Outlined.Notifications
+    MainTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
+    MainTab.ENTERPRISES -> if (selected) Icons.Filled.Category else Icons.Outlined.Category
+    MainTab.ADMIN -> if (selected) Icons.Filled.AdminPanelSettings else Icons.Outlined.AdminPanelSettings
+}
+
+/** Stable test/automation tags that predate the 12-module rename. */
+private fun legacyTag(tab: MainTab): String = when (tab) {
+    MainTab.OVERVIEW -> "dashboard"
+    MainTab.LIVESTOCK -> "poultry"
+    MainTab.INTELLIGENCE -> "assistant"
+    else -> tab.name.lowercase()
 }
