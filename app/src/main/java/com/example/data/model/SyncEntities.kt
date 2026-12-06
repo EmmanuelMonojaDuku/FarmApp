@@ -90,3 +90,18 @@ data class SyncCheckpointEntity(
     val lastPushAtMillis: Long = 0L,
     val lastResultSummary: String = "Offline Ready"
 )
+
+/**
+ * A farm this device shares through Cloud Firestore (`sharedFarms/{farmId}`). Records of a linked farm sync to the shared
+ * farm instead of the user's private area. [isOwner] is true on the owner's device; on a member's device the local farm is
+ * a copy created when the invitation was accepted, and it is removed again if the membership ends.
+ */
+@Entity(tableName = "shared_farm_links")
+data class SharedFarmLinkEntity(
+    @PrimaryKey val farmId: String,
+    val ownerUid: String,
+    val isOwner: Boolean,
+    /** The local account on this device that holds the membership (its [UserEntity.id]). */
+    val localUserId: String,
+    val createdAt: Long = System.currentTimeMillis()
+)

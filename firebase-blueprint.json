@@ -1740,6 +1740,13 @@
         }
       },
       "description": "Append-only, server-timestamped, attributed to the signed-in uid. Read by the owner and members with canManageSettings; never updated or deleted."
+    },
+    "/sharedFarms/{farmId}/{collection}/{recordId}": {
+      "schema": {
+        "type": "object",
+        "description": "Same typed fields as the per-account collections (users/{uid}/...): enterprises, livestockGroups, cropCycles, poultryBatches, farmActivities, healthRecords, farmTasks, supplyItems, financialTransactions, financialBudgets, financialInvoices, customerAccounts. userId is the author (set on create, immutable); farmId must equal the path."
+      },
+      "description": "Records of a shared farm. Read and written only by members whose permission switches cover the collection (livestock: canManagePoultry; crops and supplies: canRecordFeed; health: canRecordHealth; finance: canViewFinance; enterprises: write needs canManageSettings; tasks: all members read, any operational switch writes)."
     }
   }
 }

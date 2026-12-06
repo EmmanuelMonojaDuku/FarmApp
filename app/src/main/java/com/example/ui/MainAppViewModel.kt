@@ -120,8 +120,16 @@ class MainAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * The signed-in user as seen on the active farm. On a farm that was shared with them (its local copy is not owned by
+     * them) an account-level owner is treated as a farm worker, so the role the farm owner granted decides what they see.
+     */
+    val effectiveUser: StateFlow<UserEntity?> = combine(currentUser, activeFarm) { user, farm ->
+        com.example.security.effectiveUserOnFarm(user, farm)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val currentWorkerPermissions: StateFlow<FarmMemberEntity?> = combine(activeFarm, currentUser) { farm, user ->
+    val currentWorkerPermissions: StateFlow<FarmMemberEntity?> = combine(activeFarm, effectiveUser) { farm, user ->
         farm to user
     }.flatMapLatest { (farm, user) ->
         if (farm != null && user != null && user.role == UserRole.FARM_WORKER) {

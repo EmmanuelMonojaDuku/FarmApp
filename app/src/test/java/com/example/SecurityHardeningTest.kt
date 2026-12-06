@@ -63,7 +63,7 @@ class SecurityHardeningTest {
     // ---- migrations -------------------------------------------------------------------------------------------
 
     @Test fun `every schema version has a migration so an upgrade can never wipe data`() {
-        val version = 7 // keep equal to @Database(version); the test below fails first if it is forgotten
+        val version = 8 // keep equal to @Database(version); the test below fails first if it is forgotten
         val migs = ShambaHubDatabase.ALL_MIGRATIONS.toList()
         assertEquals("migrations must run 2->3 ... ->$version", (3..version).toList(), migs.map { it.endVersion })
         migs.forEach { assertEquals(it.startVersion + 1, it.endVersion) }
@@ -72,7 +72,7 @@ class SecurityHardeningTest {
     @Test fun `schema version constant matches the exported schema file`() {
         val dir = java.io.File("schemas/com.example.data.database.ShambaHubDatabase")
         val newest = dir.listFiles()?.mapNotNull { it.nameWithoutExtension.toIntOrNull() }?.maxOrNull()
-        assertEquals("export a schema file for the current version and bump the migration test", 7, newest)
+        assertEquals("export a schema file for the current version and bump the migration test", 8, newest)
     }
 
     // ---- roles ------------------------------------------------------------------------------------------------

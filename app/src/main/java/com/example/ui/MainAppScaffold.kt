@@ -59,7 +59,7 @@ fun MainAppScaffold(
     onAddNewFarm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val currentUser by viewModel.effectiveUser.collectAsStateWithLifecycle()
     val currentFarm by viewModel.activeFarm.collectAsStateWithLifecycle()
     val allFarms by viewModel.userFarms.collectAsStateWithLifecycle()
     val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
@@ -672,10 +672,10 @@ FinanceScreen(
                     )
                 )
 
-                MainTab.SETTINGS -> SubNav(if (isOwnerLike) listOf("Settings", "Team & sharing", "Roles & permissions", "Audit history") else listOf("Settings")) { _, label ->
+                MainTab.SETTINGS -> SubNav(if (isOwnerLike) listOf("Settings", "Team & sharing", "Roles & permissions", "Audit history") else listOf("Settings", "Team & sharing")) { _, label ->
                     when (label) {
                         "Roles & permissions" -> com.example.ui.settings.PermissionEditorScreen(farmMembers, isOwnerLike) { platformVm.updateMember(it, platformActor) }
-                        "Team & sharing" -> com.example.ui.team.TeamScreen(currentFarm, firebaseUser, isOwnerLike)
+                        "Team & sharing" -> com.example.ui.team.TeamScreen(currentFarm, firebaseUser, currentUser?.id)
                         "Audit history" -> com.example.ui.settings.AuditHistoryScreen(auditHistory)
                         else -> SettingsScreen(
                     currentFarm = currentFarm,

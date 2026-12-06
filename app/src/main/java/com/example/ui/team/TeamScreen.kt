@@ -22,7 +22,8 @@ import com.google.firebase.auth.FirebaseUser
  * themselves are NOT shared yet (they still sync per account), and this screen says so.
  */
 @Composable
-fun TeamScreen(farm: FarmEntity?, firebaseUser: FirebaseUser?, isOwner: Boolean, vm: TeamViewModel = viewModel()) {
+fun TeamScreen(farm: FarmEntity?, firebaseUser: FirebaseUser?, localUserId: String?, vm: TeamViewModel = viewModel()) {
+    val isOwner = farm != null && localUserId != null && farm.ownerUserId == localUserId
     val s by vm.state.collectAsState()
     val signedIn = firebaseUser != null && !firebaseUser.isAnonymous
     LaunchedEffect(farm?.id, signedIn) { if (signedIn) vm.refresh(farm) }
@@ -39,8 +40,8 @@ fun TeamScreen(farm: FarmEntity?, firebaseUser: FirebaseUser?, isOwner: Boolean,
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                     Text(
-                        "Preview: people you invite get a role on this farm, enforced by the cloud rules. Farm records (animals, " +
-                            "crops, finance) are not shared with them yet; that arrives in the next update.",
+                        "People you invite get a role on this farm, enforced by the cloud rules. Records sync when you tap Sync: " +
+                            "each person downloads only what their role may read.",
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp)
                     )
                 }
@@ -54,7 +55,7 @@ fun TeamScreen(farm: FarmEntity?, firebaseUser: FirebaseUser?, isOwner: Boolean,
                 items(s.myInvitations, key = { it.farmId }) { inv ->
                     Card { Row(Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Join a farm as ${inv.roleLabel}", Modifier.weight(1f))
-                        Button(onClick = { vm.accept(inv) }, enabled = !s.loading) { Text("Accept") }
+                        Button(onClick = { localUserId?.let { vm.accept(inv, it) } }, enabled = !s.loading && localUserId != null) { Text("Accept") }
                     } }
                 }
             }
@@ -64,7 +65,7 @@ fun TeamScreen(farm: FarmEntity?, firebaseUser: FirebaseUser?, isOwner: Boolean,
             } else if (!s.shared) {
                 item {
                     if (isOwner) {
-                        Button(onClick = { vm.share(farm) }, enabled = !s.loading, modifier = Modifier.fillMaxWidth().testTag("share_farm_button")) { Text("Share ${farm.name}") }
+                        Button(onClick = { localUserId?.let { vm.share(farm, firebaseUser!!.uid, it) } }, enabled = !s.loading && localUserId != null, modifier = Modifier.fillMaxWidth().testTag("share_farm_button")) { Text("Share ${farm.name}") }
                     } else Text("Only the farm owner can share this farm.")
                 }
             } else {
@@ -78,6 +79,17 @@ fun TeamScreen(farm: FarmEntity?, firebaseUser: FirebaseUser?, isOwner: Boolean,
                             if (isOwner) TextButton(onClick = { vm.withdraw(farm, inv.email) }) { Text("Withdraw") }
                         } }
                     }
+                }
+                if (!isOwner) item {
+                    var confirmLeave by remember { mutableStateOf(false) }
+                    OutlinedButton(onClick = { confirmLeave = true }, modifier = Modifier.testTag("leave_farm_button")) { Text("Leave this farm") }
+                    if (confirmLeave) AlertDialog(
+                        onDismissRequest = { confirmLeave = false },
+                        title = { Text("Leave ${farm.name}?") },
+                        text = { Text("Its records are removed from this phone. The owner keeps them.") },
+                        confirmButton = { TextButton(onClick = { confirmLeave = false; vm.leave(farm) }) { Text("Leave") } },
+                        dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Cancel") } }
+                    )
                 }
                 if (isOwner) item { InviteForm(enabled = !s.loading) { email, role -> vm.invite(farm, email, role) } }
             }

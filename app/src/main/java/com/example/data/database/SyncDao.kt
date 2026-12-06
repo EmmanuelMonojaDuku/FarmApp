@@ -9,6 +9,31 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SyncDao {
+    @Query("SELECT * FROM farm_members WHERE farmId = :farmId AND userId = :userId LIMIT 1")
+    suspend fun getFarmMember(farmId: String, userId: String): FarmMemberEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFarmMember(member: FarmMemberEntity)
+
+    /** Removes a farm and, through the cascading foreign keys, every record that belongs to it. */
+    @Query("DELETE FROM farms WHERE id = :farmId")
+    suspend fun deleteFarmCascade(farmId: String)
+
+    @Query("DELETE FROM sync_queue WHERE farmId = :farmId")
+    suspend fun deleteQueueForFarm(farmId: String)
+
+    @Query("SELECT * FROM shared_farm_links WHERE farmId = :farmId")
+    suspend fun getSharedLink(farmId: String): SharedFarmLinkEntity?
+
+    @Query("SELECT * FROM shared_farm_links")
+    suspend fun getSharedLinks(): List<SharedFarmLinkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSharedLink(link: SharedFarmLinkEntity)
+
+    @Query("DELETE FROM shared_farm_links WHERE farmId = :farmId")
+    suspend fun deleteSharedLink(farmId: String)
+
     @Query("SELECT * FROM sync_queue ORDER BY CASE WHEN status = 'CONFLICT' THEN 0 WHEN status = 'FAILED' THEN 1 WHEN status = 'PENDING' THEN 2 WHEN status = 'SYNCING' THEN 3 ELSE 4 END, updatedAt DESC")
     fun observeAllQueueItems(): Flow<List<SyncQueueEntity>>
 

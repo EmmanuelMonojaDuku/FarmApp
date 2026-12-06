@@ -9,6 +9,7 @@ import com.example.data.model.*
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -60,55 +61,55 @@ class FirestoreSyncRepository(
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    suspend fun queueLocalWorkspaceSnapshot() = withContext(Dispatchers.IO) {
+    suspend fun queueLocalWorkspaceSnapshot(onlyFarmId: String? = null) = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val batch = buildList {
-            syncDao.getAllFarmsOnce().forEach {
+            syncDao.getAllFarmsOnce().filter { onlyFarmId == null || it.id == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.FARM, entityId = it.id, farmId = it.id, title = it.name, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllEnterprisesOnce().forEach {
+            syncDao.getAllEnterprisesOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.ENTERPRISE, entityId = it.id, farmId = it.farmId, title = it.name, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllLivestockOnce().forEach {
+            syncDao.getAllLivestockOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.LIVESTOCK_GROUP, entityId = it.id, farmId = it.farmId, title = it.name, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllCropCyclesOnce().forEach {
+            syncDao.getAllCropCyclesOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.CROP_CYCLE, entityId = it.id, farmId = it.farmId, title = it.cropName, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllPoultryBatchesOnce().forEach {
+            syncDao.getAllPoultryBatchesOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.POULTRY_BATCH, entityId = it.id, farmId = it.farmId, title = it.batchName, clientUpdatedAt = it.createdAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllTransactionsOnce().forEach {
+            syncDao.getAllTransactionsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.TRANSACTION, entityId = it.id, farmId = it.farmId, title = "${it.category}: ${it.description.take(28)}", clientUpdatedAt = it.date, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllBudgetsOnce().forEach {
+            syncDao.getAllBudgetsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.BUDGET, entityId = it.id, farmId = it.farmId, title = it.category, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllInvoicesOnce().forEach {
+            syncDao.getAllInvoicesOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.INVOICE, entityId = it.id, farmId = it.farmId, title = it.invoiceNumber, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllFeedInventoriesOnce().forEach {
+            syncDao.getAllFeedInventoriesOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.FEED_INVENTORY, entityId = it.id, farmId = it.farmId, title = it.feedType, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllVaccinationsOnce().forEach {
+            syncDao.getAllVaccinationsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.VACCINATION, entityId = it.id, farmId = it.farmId, title = it.vaccineName, clientUpdatedAt = it.completedDate ?: now, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllEggCollectionsOnce().forEach {
+            syncDao.getAllEggCollectionsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.EGG_COLLECTION, entityId = it.id, farmId = it.farmId, title = "${it.batchName} (${it.goodEggs} eggs)", clientUpdatedAt = it.date, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllMortalitiesOnce().forEach {
+            syncDao.getAllMortalitiesOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.MORTALITY, entityId = it.id, farmId = it.farmId, title = "${it.batchName} (-${it.numberOfBirds})", clientUpdatedAt = it.date, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllHealthRecordsOnce().forEach {
+            syncDao.getAllHealthRecordsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.HEALTH_RECORD, entityId = it.id, farmId = it.farmId, title = "${it.recordType.displayName}: ${it.conditionOrTreatment}", clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllFarmTasksOnce().forEach {
+            syncDao.getAllFarmTasksOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.FARM_TASK, entityId = it.id, farmId = it.farmId, title = it.title, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllSupplyItemsOnce().forEach {
+            syncDao.getAllSupplyItemsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.SUPPLY_ITEM, entityId = it.id, farmId = it.farmId, title = it.name, clientUpdatedAt = it.updatedAt, createdAt = now, updatedAt = now))
             }
-            syncDao.getAllCustomerAccountsOnce().forEach {
+            syncDao.getAllCustomerAccountsOnce().filter { onlyFarmId == null || it.farmId == onlyFarmId }.forEach {
                 add(SyncQueueEntity(entityType = SyncEntityType.CUSTOMER_ACCOUNT, entityId = it.id, farmId = it.farmId, title = "${it.accountType.displayName}: ${it.name}", clientUpdatedAt = it.createdAt, createdAt = now, updatedAt = now))
             }
         }
@@ -140,6 +141,8 @@ class FirestoreSyncRepository(
             if (syncDao.getTotalQueueCount() == 0) {
                 queueLocalWorkspaceSnapshot()
             }
+
+            reconcileSharedMemberships(uid)
 
             var pushed = 0
             var conflicts = 0
@@ -287,7 +290,13 @@ class FirestoreSyncRepository(
             return PushOutcome.FAILED
         }
         val collectionName = collectionForEntityType(item.entityType)
-        val docRef = db.collection("users").document(uid)
+        // Records of a shared farm live in the shared farm; the farm document itself is described by sharedFarms/{id}.
+        val sharedLink = syncDao.getSharedLink(item.farmId)
+        if (sharedLink != null && item.entityType == SyncEntityType.FARM) {
+            syncDao.markSynced(item.id)
+            return PushOutcome.SYNCED
+        }
+        val docRef = (if (sharedLink != null) db.collection("sharedFarms").document(item.farmId) else db.collection("users").document(uid))
             .collection(collectionName).document(item.entityId)
 
         return try {
@@ -608,17 +617,60 @@ class FirestoreSyncRepository(
         return PayloadPair(createMap, updateMap)
     }
 
+    /**
+     * Before anything is pushed or pulled: a farm I joined may have changed my role or removed me. A removal wipes the
+     * local copy (and its queued changes); a role change updates my switches. Offline or other errors change nothing.
+     */
+    private suspend fun reconcileSharedMemberships(uid: String) {
+        val local = SharedFarmLocal(syncDao)
+        for (link in syncDao.getSharedLinks().filter { !it.isOwner }) {
+            val snap = try {
+                db.collection("sharedFarms").document(link.farmId).collection("members").document(uid).get().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) null else continue
+            } catch (e: Exception) {
+                continue
+            }
+            if (snap == null || !snap.exists()) {
+                local.forget(link.farmId)
+            } else {
+                val switches = SharedFarmDocs.SWITCHES.associateWith { snap.getBoolean(it) == true }
+                local.applyMembership(link.farmId, link.localUserId, SharedMember(uid, snap.getString("email").orEmpty(), snap.getString("name").orEmpty(), snap.getString("roleLabel").orEmpty(), switches))
+            }
+        }
+    }
+
     private suspend fun pullAndReconcileFromCloud(uid: String): Int {
         var pulledCount = 0
+        val base = db.collection("users").document(uid)
         pulledCount += pullFarms(uid)
-        pulledCount += pullEnterprises(uid)
-        pulledCount += pullPoultryBatches(uid)
-        pulledCount += pullTransactions(uid)
-        pulledCount += pullBudgets(uid)
-        pulledCount += pullInvoices(uid)
-        pulledCount += pullModule4Collections(db, syncDao, uid)
+        pulledCount += pullEnterprises(base)
+        pulledCount += pullPoultryBatches(base)
+        pulledCount += pullTransactions(base)
+        pulledCount += pullBudgets(base)
+        pulledCount += pullInvoices(base)
+        pulledCount += pullModule4Collections(db, syncDao, base)
+        pulledCount += pullSharedFarms()
         return pulledCount
     }
+
+    /**
+     * Records of every shared farm this device belongs to. A role that may not read a collection gets PERMISSION_DENIED
+     * for it from the rules; that is expected, so each collection is pulled independently and denials just yield nothing.
+     */
+    private suspend fun pullSharedFarms(): Int {
+        var count = 0
+        for (link in syncDao.getSharedLinks()) {
+            val base = db.collection("sharedFarms").document(link.farmId)
+            count += pullEnterprises(base) + pullPoultryBatches(base) + pullTransactions(base) + pullBudgets(base) +
+                pullInvoices(base) + pullModule4Collections(db, syncDao, base) + pullSharedOnlyCollections(base)
+        }
+        return count
+    }
+
+    private suspend fun pullSharedOnlyCollections(base: DocumentReference): Int = SharedRecordPuller(syncDao).pullAll(base)
 
     private suspend fun pullFarms(uid: String): Int {
         val path = "users/$uid/farms"
@@ -642,10 +694,10 @@ class FirestoreSyncRepository(
         }
     }
 
-    private suspend fun pullEnterprises(uid: String): Int {
-        val path = "users/$uid/enterprises"
+    private suspend fun pullEnterprises(base: DocumentReference): Int {
+        val path = base.path + "/enterprises"
         return try {
-            val snap = db.collection("users").document(uid).collection("enterprises").get().await()
+            val snap = base.collection("enterprises").get().await()
             var count = 0
             for (doc in snap.documents) {
                 val remoteUpdated = doc.getLong("clientUpdatedAt") ?: 0L
@@ -664,13 +716,14 @@ class FirestoreSyncRepository(
         }
     }
 
-    private suspend fun pullPoultryBatches(uid: String): Int {
-        val path = "users/$uid/poultryBatches"
+    private suspend fun pullPoultryBatches(base: DocumentReference): Int {
+        val path = base.path + "/poultryBatches"
         return try {
-            val snap = db.collection("users").document(uid).collection("poultryBatches").get().await()
+            val snap = base.collection("poultryBatches").get().await()
             var count = 0
             for (doc in snap.documents) {
-                if (syncDao.getPoultryBatchById(doc.id) == null) {
+                val local = syncDao.getPoultryBatchById(doc.id)
+                if (local == null || (doc.getLong("clientUpdatedAt") ?: 0L) > local.createdAt) {
                     applyPoultryBatchDoc(doc)
                     count++
                 }
@@ -684,10 +737,10 @@ class FirestoreSyncRepository(
         }
     }
 
-    private suspend fun pullTransactions(uid: String): Int {
-        val path = "users/$uid/financialTransactions"
+    private suspend fun pullTransactions(base: DocumentReference): Int {
+        val path = base.path + "/financialTransactions"
         return try {
-            val snap = db.collection("users").document(uid).collection("financialTransactions").get().await()
+            val snap = base.collection("financialTransactions").get().await()
             var count = 0
             for (doc in snap.documents) {
                 if (syncDao.getTransactionById(doc.id) == null) {
@@ -704,10 +757,10 @@ class FirestoreSyncRepository(
         }
     }
 
-    private suspend fun pullBudgets(uid: String): Int {
-        val path = "users/$uid/financialBudgets"
+    private suspend fun pullBudgets(base: DocumentReference): Int {
+        val path = base.path + "/financialBudgets"
         return try {
-            val snap = db.collection("users").document(uid).collection("financialBudgets").get().await()
+            val snap = base.collection("financialBudgets").get().await()
             var count = 0
             for (doc in snap.documents) {
                 val remoteUpdated = doc.getLong("clientUpdatedAt") ?: 0L
@@ -726,10 +779,10 @@ class FirestoreSyncRepository(
         }
     }
 
-    private suspend fun pullInvoices(uid: String): Int {
-        val path = "users/$uid/financialInvoices"
+    private suspend fun pullInvoices(base: DocumentReference): Int {
+        val path = base.path + "/financialInvoices"
         return try {
-            val snap = db.collection("users").document(uid).collection("financialInvoices").get().await()
+            val snap = base.collection("financialInvoices").get().await()
             var count = 0
             for (doc in snap.documents) {
                 val remoteUpdated = doc.getLong("clientUpdatedAt") ?: 0L

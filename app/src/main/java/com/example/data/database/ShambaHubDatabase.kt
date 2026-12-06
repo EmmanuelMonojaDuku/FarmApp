@@ -44,9 +44,10 @@ import kotlinx.coroutines.launch
         EquipmentEntity::class,
         EquipmentMaintenanceEntity::class,
         BreedingRecordEntity::class,
-        NotificationPrefsEntity::class
+        NotificationPrefsEntity::class,
+        SharedFarmLinkEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -88,6 +89,12 @@ abstract class ShambaHubDatabase : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `breeding_records` (`id` TEXT NOT NULL, `farmId` TEXT NOT NULL, `enterpriseId` TEXT, `species` TEXT NOT NULL, `damLabel` TEXT NOT NULL, `sireLabel` TEXT NOT NULL, `matingDate` INTEGER NOT NULL, `expectedBirthDate` INTEGER, `outcome` TEXT NOT NULL, `birthDate` INTEGER, `offspringCount` INTEGER NOT NULL, `offspringLost` INTEGER NOT NULL, `notes` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_breeding_records_farmId` ON `breeding_records` (`farmId`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `notification_preferences` (`farmId` TEXT NOT NULL, `vaccinationReminders` INTEGER NOT NULL, `medicationReminders` INTEGER NOT NULL, `lowStockAlerts` INTEGER NOT NULL, `paymentReminders` INTEGER NOT NULL, `taskDeadlines` INTEGER NOT NULL, `equipmentService` INTEGER NOT NULL, `productionAlerts` INTEGER NOT NULL, `weatherAlerts` INTEGER NOT NULL, `aiAlerts` INTEGER NOT NULL, `smsEnabled` INTEGER NOT NULL, `smsNumber` TEXT NOT NULL, `emailEnabled` INTEGER NOT NULL, `emailAddress` TEXT NOT NULL, `whatsappEnabled` INTEGER NOT NULL, `whatsappNumber` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`farmId`))")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `shared_farm_links` (`farmId` TEXT NOT NULL, `ownerUid` TEXT NOT NULL, `isOwner` INTEGER NOT NULL, `localUserId` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`farmId`))")
             }
         }
 
@@ -409,7 +416,7 @@ abstract class ShambaHubDatabase : RoomDatabase() {
         }
 
         /** Every migration, in order. `MigrationCoverageTest` fails if a version bump has no migration here. */
-        val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        val ALL_MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 
         @Volatile
         private var INSTANCE: ShambaHubDatabase? = null

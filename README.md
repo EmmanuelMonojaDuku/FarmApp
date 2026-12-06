@@ -140,7 +140,9 @@ the Privacy Policy, Terms and Cookie Policy before launch.
 not the app, decide access: members read the farm and team; only the owner renames, invites, changes roles or removes
 people; invitations are keyed by lower-case email and can only be accepted by that verified email, receiving exactly the
 role granted; the owner can never be removed; the audit log (`auditLog`) is append-only with server timestamps.
-In the app: Settings, Team & sharing. **Farm records are not shared yet**; they still sync per account. That is the next step.
+In the app: Settings, Team & sharing.
+
+**Shared records.** Once a farm is shared, its records (enterprises, livestock, poultry, crops, activities, health, tasks, supplies, finance, customers) sync to `sharedFarms/{farmId}/…` instead of the owner's private area, and members download them with **Sync Now**. The rules decide per role: finance needs `canViewFinance`, poultry/livestock `canManagePoultry`, crops and supplies `canRecordFeed`, health `canRecordHealth`; tasks are visible to every member. On a member's phone the farm is a local copy that the app treats as a worker view of that farm, limited to the modules the role allows; leaving or being removed deletes that copy. Existing private (unshared) farms are unchanged.
 
 Deploy with `firebase deploy --only firestore:rules,firestore:indexes` (two collection-group index overrides were added; they can take a few minutes to build).
 Test with `npm run test:rules`. `SharedFarmContractTest` fails if the app's documents drift from the rules.

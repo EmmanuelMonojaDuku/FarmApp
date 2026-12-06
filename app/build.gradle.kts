@@ -68,7 +68,8 @@ android {
   }
   // The public website and the in-app public pages read the same copy from /content (one source of truth).
   sourceSets { getByName("main") { assets.directories.add("../content") }
-    getByName("test") { assets.directories.add("$projectDir/schemas") } }
+    // Room migration tests read the exported schemas as assets; shipped in debug builds only (harmless JSON), never release.
+    getByName("debug") { assets.directories.add("$projectDir/schemas") } }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
     includeInApk = false

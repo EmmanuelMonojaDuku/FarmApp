@@ -2,6 +2,7 @@ package com.example.cloud
 
 import com.example.data.database.SyncDao
 import com.example.data.model.*
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -95,10 +96,10 @@ internal suspend fun buildModule4CloudPayload(
 internal suspend fun pullModule4Collections(
     db: FirebaseFirestore,
     syncDao: SyncDao,
-    uid: String
+    base: DocumentReference
 ): Int {
     var total = 0
-    total += pullCollection(db, uid, "healthRecords") { doc ->
+    total += pullCollection(base, "healthRecords") { doc ->
         val remoteUpdated = doc.getLong("clientUpdatedAt") ?: 0L
         val local = syncDao.getHealthRecordById(doc.id)
         if (local == null || remoteUpdated > local.updatedAt) {
@@ -106,7 +107,7 @@ internal suspend fun pullModule4Collections(
             true
         } else false
     }
-    total += pullCollection(db, uid, "farmTasks") { doc ->
+    total += pullCollection(base, "farmTasks") { doc ->
         val remoteUpdated = doc.getLong("clientUpdatedAt") ?: 0L
         val local = syncDao.getFarmTaskById(doc.id)
         if (local == null || remoteUpdated > local.updatedAt) {
@@ -114,7 +115,7 @@ internal suspend fun pullModule4Collections(
             true
         } else false
     }
-    total += pullCollection(db, uid, "supplyItems") { doc ->
+    total += pullCollection(base, "supplyItems") { doc ->
         val remoteUpdated = doc.getLong("clientUpdatedAt") ?: 0L
         val local = syncDao.getSupplyItemById(doc.id)
         if (local == null || remoteUpdated > local.updatedAt) {
@@ -122,7 +123,7 @@ internal suspend fun pullModule4Collections(
             true
         } else false
     }
-    total += pullCollection(db, uid, "customerAccounts") { doc ->
+    total += pullCollection(base, "customerAccounts") { doc ->
         val local = syncDao.getCustomerAccountById(doc.id)
         if (local == null) {
             applyCustomerAccountDoc(syncDao, doc)
@@ -133,14 +134,13 @@ internal suspend fun pullModule4Collections(
 }
 
 private suspend fun pullCollection(
-    db: FirebaseFirestore,
-    uid: String,
+    base: DocumentReference,
     collection: String,
     onDoc: suspend (DocumentSnapshot) -> Boolean
 ): Int {
-    val path = "users/$uid/$collection"
+    val path = base.path + "/" + collection
     return try {
-        val snap = db.collection("users").document(uid).collection(collection).get().await()
+        val snap = base.collection(collection).get().await()
         var count = 0
         for (doc in snap.documents) {
             if (onDoc(doc)) count++

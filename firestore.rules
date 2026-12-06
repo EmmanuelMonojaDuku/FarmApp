@@ -417,6 +417,165 @@ service cloud.firestore {
         allow get, list: if isValidId(farmId) && sfFlag(farmId, 'canManageSettings');
         allow update, delete: if false;
       }
+
+      // ---- Farm records -------------------------------------------------------------------------------------------
+      // The same typed validators as the per-account sync (users/{uid}/...), applied to records of a shared farm.
+      // Access follows the member's permission switches (the owner's member document has every switch on).
+      // `userId` on a record is its author: set on create to the signed-in uid, then immutable.
+      function sfAnyFlag(fid, flags) {
+        let m = get(sfMemberPath(fid, request.auth.uid)).data;
+        return sfSignedInReal() && exists(sfMemberPath(fid, request.auth.uid)) &&
+               (('canManagePoultry' in flags && m.canManagePoultry == true) ||
+                ('canRecordFeed' in flags && m.canRecordFeed == true) ||
+                ('canRecordHealth' in flags && m.canRecordHealth == true) ||
+                ('canRecordMortality' in flags && m.canRecordMortality == true) ||
+                ('canRecordEggs' in flags && m.canRecordEggs == true) ||
+                ('canViewFinance' in flags && m.canViewFinance == true) ||
+                ('canManageSettings' in flags && m.canManageSettings == true));
+      }
+      function sfCreate_enterprises(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'name', 'category', 'description', 'locationOrArea', 'startDate', 'status', 'assignedManagerName', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'name', 'category', 'description', 'locationOrArea', 'startDate', 'status', 'assignedManagerName', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudEnterprise(d, d.userId);
+      }
+      function sfUpdate_enterprises(d, e) {
+        return isValidCloudEnterprise(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['name', 'category', 'description', 'locationOrArea', 'startDate', 'status', 'assignedManagerName', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_livestockGroups(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'enterpriseId', 'name', 'species', 'categoryLabel', 'initialCount', 'currentCount', 'breedingCount', 'offspringCount', 'avgWeightKg', 'feedConsumedKg', 'housingArea', 'healthStatus', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'name', 'species', 'categoryLabel', 'initialCount', 'currentCount', 'breedingCount', 'offspringCount', 'avgWeightKg', 'feedConsumedKg', 'housingArea', 'healthStatus', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudLivestockGroup(d, d.userId);
+      }
+      function sfUpdate_livestockGroups(d, e) {
+        return isValidCloudLivestockGroup(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['name', 'species', 'categoryLabel', 'initialCount', 'currentCount', 'breedingCount', 'offspringCount', 'avgWeightKg', 'feedConsumedKg', 'housingArea', 'healthStatus', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_cropCycles(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'enterpriseId', 'cropName', 'variety', 'fieldLocation', 'cultivatedArea', 'areaUnit', 'plantingDate', 'fertilizerApplied', 'irrigationSchedule', 'pestDiseaseNotes', 'harvestedQuantityKg', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'cropName', 'variety', 'fieldLocation', 'cultivatedArea', 'areaUnit', 'plantingDate', 'expectedHarvestDate', 'fertilizerApplied', 'irrigationSchedule', 'pestDiseaseNotes', 'harvestedQuantityKg', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudCropCycle(d, d.userId);
+      }
+      function sfUpdate_cropCycles(d, e) {
+        return isValidCloudCropCycle(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['cropName', 'variety', 'fieldLocation', 'cultivatedArea', 'areaUnit', 'plantingDate', 'expectedHarvestDate', 'fertilizerApplied', 'irrigationSchedule', 'pestDiseaseNotes', 'harvestedQuantityKg', 'status', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_poultryBatches(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'batchName', 'breedId', 'breedName', 'birdType', 'initialQuantity', 'currentQuantity', 'acquisitionDate', 'ageInWeeksAtAcquisition', 'housingLocation', 'costPerBird', 'totalAcquisitionCost', 'supplier', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'batchName', 'breedId', 'breedName', 'birdType', 'initialQuantity', 'currentQuantity', 'acquisitionDate', 'ageInWeeksAtAcquisition', 'housingLocation', 'costPerBird', 'totalAcquisitionCost', 'supplier', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudPoultryBatch(d, d.userId);
+      }
+      function sfUpdate_poultryBatches(d, e) {
+        return isValidCloudPoultryBatch(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'batchName', 'breedId', 'breedName', 'birdType', 'initialQuantity', 'currentQuantity', 'acquisitionDate', 'ageInWeeksAtAcquisition', 'housingLocation', 'costPerBird', 'totalAcquisitionCost', 'supplier', 'status', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_financialTransactions(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'type', 'category', 'description', 'amount', 'amountMinor', 'paymentMethod', 'counterpartyName', 'referenceCode', 'taxable', 'taxAmountMinor', 'date', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'type', 'category', 'description', 'amount', 'amountMinor', 'paymentMethod', 'counterpartyName', 'referenceCode', 'taxable', 'taxAmountMinor', 'date', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudTransaction(d, d.userId);
+      }
+      function sfUpdate_financialTransactions(d, e) {
+        return isValidCloudTransaction(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'type', 'category', 'description', 'amount', 'amountMinor', 'paymentMethod', 'counterpartyName', 'referenceCode', 'taxable', 'taxAmountMinor', 'date', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_financialBudgets(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'category', 'periodLabel', 'allocatedMinor', 'alertThresholdPct', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'category', 'periodLabel', 'allocatedMinor', 'alertThresholdPct', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudBudget(d, d.userId);
+      }
+      function sfUpdate_financialBudgets(d, e) {
+        return isValidCloudBudget(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'category', 'periodLabel', 'allocatedMinor', 'alertThresholdPct', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_financialInvoices(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'invoiceType', 'invoiceNumber', 'counterpartyName', 'counterpartyPhone', 'description', 'totalMinor', 'paidMinor', 'dueDate', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'invoiceType', 'invoiceNumber', 'counterpartyName', 'counterpartyPhone', 'description', 'totalMinor', 'paidMinor', 'dueDate', 'status', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudInvoice(d, d.userId);
+      }
+      function sfUpdate_financialInvoices(d, e) {
+        return isValidCloudInvoice(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'invoiceType', 'invoiceNumber', 'counterpartyName', 'counterpartyPhone', 'description', 'totalMinor', 'paidMinor', 'dueDate', 'status', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_farmActivities(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'activityType', 'title', 'subtitle', 'referenceId', 'primaryMetric', 'secondaryMetric', 'tertiaryMetric', 'unitCost', 'completed', 'notes', 'activityDate', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'activityType', 'title', 'subtitle', 'referenceId', 'primaryMetric', 'secondaryMetric', 'tertiaryMetric', 'unitCost', 'completed', 'notes', 'activityDate', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudActivity(d, d.userId);
+      }
+      function sfUpdate_farmActivities(d, e) {
+        return isValidCloudActivity(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['activityType', 'title', 'subtitle', 'referenceId', 'primaryMetric', 'secondaryMetric', 'tertiaryMetric', 'unitCost', 'completed', 'notes', 'activityDate', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_healthRecords(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'subjectLabel', 'recordType', 'conditionOrTreatment', 'symptoms', 'medicationName', 'dosage', 'vetName', 'withdrawalDays', 'costMinor', 'status', 'notes', 'recordedBy', 'recordedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'subjectLabel', 'recordType', 'conditionOrTreatment', 'symptoms', 'medicationName', 'dosage', 'vetName', 'withdrawalDays', 'costMinor', 'status', 'notes', 'recordedBy', 'recordedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudHealthRecord(d, d.userId);
+      }
+      function sfUpdate_healthRecords(d, e) {
+        return isValidCloudHealthRecord(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'subjectLabel', 'recordType', 'conditionOrTreatment', 'symptoms', 'medicationName', 'dosage', 'vetName', 'withdrawalDays', 'costMinor', 'status', 'notes', 'recordedBy', 'recordedAt', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_farmTasks(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'title', 'description', 'category', 'priority', 'assigneeName', 'dueAtMillis', 'recurringDaily', 'completed', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'title', 'description', 'category', 'priority', 'assigneeName', 'dueAtMillis', 'recurringDaily', 'completed', 'completedAtMillis', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudFarmTask(d, d.userId);
+      }
+      function sfUpdate_farmTasks(d, e) {
+        return isValidCloudFarmTask(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'title', 'description', 'category', 'priority', 'assigneeName', 'dueAtMillis', 'recurringDaily', 'completed', 'completedAtMillis', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_supplyItems(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'name', 'category', 'quantity', 'unit', 'reorderLevel', 'unitCostMinor', 'supplierName', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'enterpriseId', 'name', 'category', 'quantity', 'unit', 'reorderLevel', 'unitCostMinor', 'supplierName', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudSupplyItem(d, d.userId);
+      }
+      function sfUpdate_supplyItems(d, e) {
+        return isValidCloudSupplyItem(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['enterpriseId', 'name', 'category', 'quantity', 'unit', 'reorderLevel', 'unitCostMinor', 'supplierName', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+      function sfCreate_customerAccounts(d) {
+        return d.keys().hasAll(['userId', 'farmId', 'name', 'phone', 'accountType', 'location', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && d.keys().hasOnly(['userId', 'farmId', 'name', 'phone', 'accountType', 'location', 'notes', 'clientUpdatedAt', 'createdAt', 'updatedAt']) && isValidCloudCustomerAccount(d, d.userId);
+      }
+      function sfUpdate_customerAccounts(d, e) {
+        return isValidCloudCustomerAccount(d, d.userId) && d.diff(e).affectedKeys().hasOnly(['name', 'phone', 'accountType', 'location', 'notes', 'clientUpdatedAt', 'updatedAt']);
+      }
+
+      function sfRecordCreateOk(col, d) {
+        return (col == 'enterprises' && sfCreate_enterprises(d))
+               || (col == 'livestockGroups' && sfCreate_livestockGroups(d))
+               || (col == 'cropCycles' && sfCreate_cropCycles(d))
+               || (col == 'poultryBatches' && sfCreate_poultryBatches(d))
+               || (col == 'financialTransactions' && sfCreate_financialTransactions(d))
+               || (col == 'financialBudgets' && sfCreate_financialBudgets(d))
+               || (col == 'financialInvoices' && sfCreate_financialInvoices(d))
+               || (col == 'farmActivities' && sfCreate_farmActivities(d))
+               || (col == 'healthRecords' && sfCreate_healthRecords(d))
+               || (col == 'farmTasks' && sfCreate_farmTasks(d))
+               || (col == 'supplyItems' && sfCreate_supplyItems(d))
+               || (col == 'customerAccounts' && sfCreate_customerAccounts(d));
+      }
+      function sfRecordUpdateOk(col, d, e) {
+        return (col == 'enterprises' && sfUpdate_enterprises(d, e))
+               || (col == 'livestockGroups' && sfUpdate_livestockGroups(d, e))
+               || (col == 'cropCycles' && sfUpdate_cropCycles(d, e))
+               || (col == 'poultryBatches' && sfUpdate_poultryBatches(d, e))
+               || (col == 'financialTransactions' && sfUpdate_financialTransactions(d, e))
+               || (col == 'financialBudgets' && sfUpdate_financialBudgets(d, e))
+               || (col == 'financialInvoices' && sfUpdate_financialInvoices(d, e))
+               || (col == 'farmActivities' && sfUpdate_farmActivities(d, e))
+               || (col == 'healthRecords' && sfUpdate_healthRecords(d, e))
+               || (col == 'farmTasks' && sfUpdate_farmTasks(d, e))
+               || (col == 'supplyItems' && sfUpdate_supplyItems(d, e))
+               || (col == 'customerAccounts' && sfUpdate_customerAccounts(d, e));
+      }
+      function sfRecordReadOk(col) {
+        return (col == 'enterprises' && sfIsMember(farmId))
+               || (col == 'livestockGroups' && sfAnyFlag(farmId, ['canManagePoultry']))
+               || (col == 'cropCycles' && sfAnyFlag(farmId, ['canRecordFeed']))
+               || (col == 'poultryBatches' && sfAnyFlag(farmId, ['canManagePoultry']))
+               || (col == 'financialTransactions' && sfAnyFlag(farmId, ['canViewFinance']))
+               || (col == 'financialBudgets' && sfAnyFlag(farmId, ['canViewFinance']))
+               || (col == 'financialInvoices' && sfAnyFlag(farmId, ['canViewFinance']))
+               || (col == 'farmActivities' && sfAnyFlag(farmId, ['canManagePoultry', 'canRecordFeed', 'canRecordHealth', 'canRecordMortality', 'canRecordEggs']))
+               || (col == 'healthRecords' && sfAnyFlag(farmId, ['canRecordHealth']))
+               || (col == 'farmTasks' && sfIsMember(farmId))
+               || (col == 'supplyItems' && sfAnyFlag(farmId, ['canRecordFeed']))
+               || (col == 'customerAccounts' && sfAnyFlag(farmId, ['canViewFinance']));
+      }
+      function sfRecordWriteOk(col) {
+        return (col == 'enterprises' && sfAnyFlag(farmId, ['canManageSettings']))
+               || (col == 'livestockGroups' && sfAnyFlag(farmId, ['canManagePoultry']))
+               || (col == 'cropCycles' && sfAnyFlag(farmId, ['canRecordFeed']))
+               || (col == 'poultryBatches' && sfAnyFlag(farmId, ['canManagePoultry']))
+               || (col == 'financialTransactions' && sfAnyFlag(farmId, ['canViewFinance']))
+               || (col == 'financialBudgets' && sfAnyFlag(farmId, ['canViewFinance']))
+               || (col == 'financialInvoices' && sfAnyFlag(farmId, ['canViewFinance']))
+               || (col == 'farmActivities' && sfAnyFlag(farmId, ['canManagePoultry', 'canRecordFeed', 'canRecordHealth', 'canRecordMortality', 'canRecordEggs']))
+               || (col == 'healthRecords' && sfAnyFlag(farmId, ['canRecordHealth']))
+               || (col == 'farmTasks' && sfAnyFlag(farmId, ['canManagePoultry', 'canRecordFeed', 'canRecordHealth', 'canRecordMortality', 'canRecordEggs', 'canViewFinance', 'canManageSettings']))
+               || (col == 'supplyItems' && sfAnyFlag(farmId, ['canRecordFeed']))
+               || (col == 'customerAccounts' && sfAnyFlag(farmId, ['canViewFinance']));
+      }
+
+      match /{col}/{recordId} {
+        allow get, list: if isValidId(farmId) && sfRecordReadOk(col);
+        allow create: if isValidId(farmId) && isValidId(recordId) && sfRecordWriteOk(col) &&
+                         sfRecordCreateOk(col, incoming()) &&
+                         incoming().userId == request.auth.uid && incoming().farmId == farmId &&
+                         isValidCreateTimestamps(incoming());
+        allow update: if isValidId(farmId) && isValidId(recordId) && sfRecordWriteOk(col) &&
+                         sfRecordUpdateOk(col, incoming(), existing()) &&
+                         incoming().userId == existing().userId && incoming().farmId == farmId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUpdateTimestamp(incoming());
+        allow delete: if isValidId(farmId) && sfRecordWriteOk(col);
+      }
     }
 
     match /users/{userId} {

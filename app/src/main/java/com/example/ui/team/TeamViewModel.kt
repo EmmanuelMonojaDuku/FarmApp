@@ -6,7 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.cloud.SharedFarmInfo
 import com.example.cloud.SharedFarmRepository
 import com.example.cloud.SharedInvite
+import com.example.cloud.FirestoreSyncRepository
+import com.example.cloud.SharedFarmLocal
 import com.example.cloud.SharedMember
+import com.example.data.database.ShambaHubDatabase
 import com.example.data.model.FarmEntity
 import com.example.security.FarmRole
 import kotlinx.coroutines.CancellationException
@@ -30,6 +33,8 @@ class TeamViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(TeamUiState())
     val state: StateFlow<TeamUiState> = _state.asStateFlow()
     private val repo by lazy { SharedFarmRepository(app) }
+    private val syncDao by lazy { ShambaHubDatabase.getDatabase(app, viewModelScope).syncDao() }
+    private val local by lazy { SharedFarmLocal(syncDao) }
 
     private fun run(okMessage: String? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -64,14 +69,30 @@ class TeamViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun share(farm: FarmEntity) = run("Farm is now shared. You can invite people.") { repo.shareFarm(farm); refreshInline(farm) }
+    /** Publishes the farm, then queues its existing records so they upload to the shared farm on the next sync. */
+    fun share(farm: FarmEntity, ownerUid: String, localUserId: String) = run("Farm is now shared. Its records upload on the next sync.") {
+        repo.shareFarm(farm)
+        local.markShared(farm.id, ownerUid, localUserId)
+        FirestoreSyncRepository(getApplication(), syncDao).queueLocalWorkspaceSnapshot(farm.id)
+        refreshInline(farm)
+    }
     fun invite(farm: FarmEntity, email: String, role: FarmRole) = run("Invitation saved. They accept it by signing in with that email.") { repo.invite(farm.id, email, role); refreshInline(farm) }
     fun withdraw(farm: FarmEntity, email: String) = run("Invitation withdrawn.") { repo.withdrawInvite(farm.id, email); refreshInline(farm) }
     fun changeRole(farm: FarmEntity, m: SharedMember, role: FarmRole) = run("Role updated.") { repo.changeRole(farm.id, m, role); refreshInline(farm) }
     fun remove(farm: FarmEntity, m: SharedMember) = run("${m.email.ifBlank { "Member" }} removed.") { repo.remove(farm.id, m); refreshInline(farm) }
-    fun accept(inv: SharedInvite) = run("You joined the farm.") {
+    /** Joins the farm; its records arrive on the next sync, limited to what the granted role may read. */
+    fun accept(inv: SharedInvite, localUserId: String) = run("You joined the farm. Sync to download its records.") {
         repo.accept(inv)
+        val info = repo.getFarm(inv.farmId) ?: error("The farm could not be loaded.")
+        val me = repo.listMembers(inv.farmId).first { it.uid == (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: "") }
+        local.join(info, me, localUserId)
         _state.update { it.copy(myInvitations = it.myInvitations - inv) }
+    }
+
+    fun leave(farm: FarmEntity) = run("You left the farm.") {
+        repo.leave(farm.id)
+        local.forget(farm.id)
+        _state.update { it.copy(shared = false, members = emptyList(), invites = emptyList()) }
     }
 
     private suspend fun refreshInline(farm: FarmEntity) {
